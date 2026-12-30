@@ -11,7 +11,10 @@ kein Muse, kein Instagram und kein Login, nur den Browser-Link.
    bleibt im Browser gespeichert und überlebt Neuladen, sodass derselbe
    Einladungslink weiter gilt. Mit **Neue Raum-ID** in der Lobby oder der
    URL-Endung `?new=1` erzeugt er bewusst eine frische ID; der alte
-   Einladungslink gilt danach nicht mehr.
+   Einladungslink gilt danach nicht mehr. Ist die gespeicherte ID noch von
+   einer alten Lobby (anderer Tab/Browser) belegt, vergibt das Spiel nach
+   kurzem Warten automatisch eine neue ID und aktualisiert den
+   Einladungslink in der Lobby – dann den dort angezeigten Link schicken.
 2. Anaïs öffnet den Einladungslink und ist direkt verbunden; ihr
    „bereit“-Status erscheint erst nach der Verbindung.
 3. Markus wählt 5, 7 oder 10 Karten und startet. Beide hören denselben

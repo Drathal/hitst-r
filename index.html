@@ -518,7 +518,13 @@ var currentAudioUrl = null;
 var peer = null, guestConn = null, hostConn = null;
 var guestConnected = false;   /* Gast-Sicht: Verbindung zum Host steht */
 var fullReceived = false;
-var hostRetries = 0;
+var hostRetries = 0;          /* unavailable-id: Versuche mit derselben Raum-ID */
+var hostNetRetries = 0;       /* Netzwerkfehler beim Raum-Erstellen */
+var guestRetries = 0;         /* Gast: Verbindungsversuche zum Host */
+var peerGen = 0;              /* entwertet Events alter Peer-Instanzen */
+var peerTimer = null;
+function peerIdFor(code){ return "fucking-hitstar-markus-" + String(code).toLowerCase(); }
+function later(fn, ms){ clearTimeout(peerTimer); peerTimer = setTimeout(fn, ms); }
 
 var $ = function(id){ return document.getElementById(id); };
 var audio = $("audio");
@@ -1117,6 +1123,9 @@ $("newRoomBtn").addEventListener("click", function(){
   var previous = roomCode;
   roomCode = freshHostCode(previous);
   hostRetries = 0;
+  hostNetRetries = 0;
+  peerGen++;
+  clearTimeout(peerTimer);
   if (guestConn) { try { guestConn.close(); } catch (e) {} guestConn = null; }
   if (peer) { try { peer.destroy(); } catch (e) {} peer = null; }
   state.phase = "lobby";
@@ -1216,16 +1225,34 @@ function handleGuestMessage(msg){
   }
 }
 function createHostPeer(){
-  peer = new Peer("hitstar-" + roomCode.toLowerCase(), peerOptions());
-  peer.on("open", function(){
+  var gen = ++peerGen;
+  var opened = false;
+  var p = new Peer(peerIdFor(roomCode), peerOptions());
+  peer = p;
+  function current(){ return gen === peerGen && peer === p; }
+  /* Kein "open" und kein Fehler (z. B. hängender Socket): wie Netzwerkfehler behandeln. */
+  later(function(){
+    if (!current() || opened) return;
+    hostError(gen, p, { type: "network" });
+  }, 15000);
+  p.on("open", function(){
+    if (!current()) return;
+    opened = true;
+    clearTimeout(peerTimer);
     hostRetries = 0;
+    hostNetRetries = 0;
+    hideBanner();
     setStatus(state.players[1].connected ? "Anaïs verbunden" : "Raum bereit",
       state.players[1].connected ? "ok" : "");
     refreshRoomUi();
     render();
   });
-  peer.on("connection", function(conn){
-    if (guestConn && guestConn.open){
+  p.on("connection", function(conn){
+    if (!current()) { try { conn.close(); } catch (e) {} return; }
+    var oldIce = guestConn && guestConn.peerConnection &&
+      guestConn.peerConnection.iceConnectionState;
+    if (guestConn && guestConn.open &&
+        oldIce !== "disconnected" && oldIce !== "failed" && oldIce !== "closed"){
       conn.on("open", function(){
         try { conn.send({ type: "full" }); } catch (e) {}
         setTimeout(function(){ try { conn.close(); } catch (e) {} }, 400);
@@ -1254,88 +1281,162 @@ function createHostPeer(){
     });
     conn.on("error", function(){});
   });
-  peer.on("disconnected", function(){
-    setStatus("Verbindung wird erneuert…", "");
-    try { peer.reconnect(); } catch (e) {}
+  p.on("disconnected", function(){
+    if (!current() || p.destroyed) return;
+    /* Nur den Signaling-Socket erneuern; ein Fehler-Banner bleibt stehen. */
+    if (opened) setStatus("Verbindung wird erneuert…", "");
+    try { p.reconnect(); } catch (e) {}
   });
-  peer.on("error", function(err){
-    if (err && err.type === "unavailable-id" && hostRetries < 10){
+  p.on("error", function(err){
+    if (!current()) return;
+    hostError(gen, p, err);
+  });
+}
+function hostError(gen, p, err){
+  if (gen !== peerGen || peer !== p) return;
+  var type = err && err.type;
+  try { p.destroy(); } catch (e) {}
+  if (type === "unavailable-id"){
+    /* Die Raum-ID ist noch registriert – z. B. alte Lobby in einem anderen
+       Tab/Browser oder eine gerade erst geschlossene Verbindung. Kurz warten,
+       ob sie frei wird; sonst automatisch eine neue Raum-ID vergeben, statt
+       endlos dieselbe belegte ID zu versuchen. */
+    if (hostRetries < 3){
       hostRetries++;
       setStatus("Raum wird erstellt…", "");
-      try { peer.destroy(); } catch (e) {}
-      setTimeout(createHostPeer, 700);
+      later(createHostPeer, 1200 * Math.pow(2, hostRetries - 1));
       return;
     }
-    setStatus("Verbindungsproblem", "bad");
-    if (!state.players[1].connected){
-      showBanner("Der Raum konnte nicht erstellt werden. Internetverbindung prüfen und noch einmal versuchen.",
-        "Erneut versuchen", function(){
-          hideBanner();
-          try { peer.destroy(); } catch (e) {}
-          createHostPeer();
-        });
-    }
-  });
+    hostRetries = 0;
+    hostNetRetries = 0;
+    roomCode = freshHostCode(roomCode);
+    hideBanner();
+    refreshRoomUi();
+    render();
+    setStatus("Raum wird erstellt…", "");
+    toast("Neue Raum-ID: " + roomCode);
+    later(createHostPeer, 300);
+    return;
+  }
+  if ((type === "network" || type === "server-error" ||
+       type === "socket-error" || type === "socket-closed") && hostNetRetries < 5){
+    hostNetRetries++;
+    setStatus("Verbindung wird erneuert…", "");
+    later(createHostPeer, Math.min(1000 * Math.pow(2, hostNetRetries - 1), 8000));
+    return;
+  }
+  setStatus("Verbindungsproblem", "bad");
+  if (!state.players[1].connected){
+    showBanner("Der Raum konnte nicht erstellt werden. Internetverbindung prüfen und noch einmal versuchen.",
+      "Erneut versuchen", function(){
+        hideBanner();
+        hostRetries = 0;
+        hostNetRetries = 0;
+        setStatus("Raum wird erstellt…", "");
+        createHostPeer();
+      });
+  }
 }
 function connectToHost(){
   if (!peer || peer.destroyed) { createGuestPeer(); return; }
   if (hostConn && hostConn.open) return;
   fullReceived = false;
   setStatus("Verbinde…", "");
-  hostConn = peer.connect("hitstar-" + roomCode.toLowerCase(), {
+  var conn = peer.connect(peerIdFor(roomCode), {
     serialization: "json",
     reliable: true
   });
-  hostConn.on("open", function(){
+  hostConn = conn;
+  var opened = false;
+  var timer = setTimeout(function(){
+    if (opened || hostConn !== conn) return;
+    try { conn.close(); } catch (e) {}
+    guestRetry("timeout");
+  }, 12000);
+  conn.on("open", function(){
+    opened = true;
+    clearTimeout(timer);
+    guestRetries = 0;
     guestConnected = true;
     setStatus("Verbunden", "ok");
     hideBanner();
     sendToHost({ type: "hello", name: myName() });
     render();
   });
-  hostConn.on("data", function(msg){
+  conn.on("data", function(msg){
     if (!msg) return;
     if (msg.type === "state" && msg.state){
-      var keepName = myName();
       state = msg.state;
-      if (state.phase === "lobby" && state.players[1].name !== keepName){
-        /* eigener Name bleibt, was im Eingabefeld steht */
-      }
       render();
     } else if (msg.type === "full"){
       fullReceived = true;
       guestConnected = false;
       setStatus("Platz besetzt", "bad");
       showBanner("In diesem Raum spielen schon zwei Personen. Falls du gerade neu geladen hast, " +
-        "warte kurz und versuch es dann noch einmal.", "Erneut versuchen", connectToHost);
+        "warte kurz und versuch es dann noch einmal.", "Erneut versuchen", function(){
+          guestRetries = 0; hideBanner(); connectToHost();
+        });
       render();
     }
   });
-  hostConn.on("close", function(){
+  conn.on("close", function(){
+    clearTimeout(timer);
+    if (hostConn !== conn) return;
+    hostConn = null;
     guestConnected = false;
-    if (fullReceived) return;
-    setStatus("Getrennt", "bad");
-    showBanner("Die Verbindung zum Host ist weg. Der Spielstand bleibt beim Host erhalten – " +
-      "verbinde dich einfach neu.", "Erneut verbinden", connectToHost);
+    if (fullReceived || !opened) return;
+    /* Host hat z. B. neu geladen: erst automatisch neu verbinden,
+       Banner erst, wenn das mehrfach nicht klappt. */
+    guestRetry("closed");
     render();
   });
-  hostConn.on("error", function(){});
+  conn.on("error", function(){});
+}
+function guestRetry(reason){
+  if (guestConnected) return;
+  if (guestRetries < 6){
+    guestRetries++;
+    setStatus("Verbinde…", "");
+    later(connectToHost, Math.min(1500 * guestRetries, 6000));
+    return;
+  }
+  guestConnected = false;
+  setStatus("Raum nicht gefunden", "bad");
+  showBanner("Raum <strong>" + esc(roomCode) + "</strong> wurde nicht gefunden. " +
+    "Der Host muss die Lobby mit diesem Code offen haben – Link oder Code noch einmal prüfen.",
+    "Erneut versuchen", function(){ guestRetries = 0; hideBanner(); connectToHost(); });
+  render();
 }
 function createGuestPeer(){
-  peer = new Peer(peerOptions());
-  peer.on("open", connectToHost);
-  peer.on("disconnected", function(){
-    setStatus("Verbindung wird erneuert…", "");
-    try { peer.reconnect(); } catch (e) {}
+  var gen = ++peerGen;
+  var p = new Peer(peerOptions());
+  peer = p;
+  function current(){ return gen === peerGen && peer === p; }
+  p.on("open", function(){ if (current()) connectToHost(); });
+  p.on("disconnected", function(){
+    if (!current() || p.destroyed) return;
+    if (guestConnected) setStatus("Verbindung wird erneuert…", "");
+    try { p.reconnect(); } catch (e) {}
   });
-  peer.on("error", function(err){
-    if (err && err.type === "peer-unavailable"){
-      guestConnected = false;
-      setStatus("Raum nicht gefunden", "bad");
-      showBanner("Raum <strong>" + esc(roomCode) + "</strong> wurde nicht gefunden. " +
-        "Der Host muss die Lobby mit diesem Code offen haben – Link oder Code noch einmal prüfen.",
-        "Erneut versuchen", connectToHost);
-      render();
+  p.on("error", function(err){
+    if (!current()) return;
+    var type = err && err.type;
+    if (type === "peer-unavailable"){
+      guestRetry("peer-unavailable");
+      return;
+    }
+    if (type === "network" || type === "server-error" ||
+        type === "socket-error" || type === "socket-closed"){
+      try { p.destroy(); } catch (e) {}
+      if (guestRetries < 6){
+        guestRetries++;
+        setStatus("Verbindung wird erneuert…", "");
+        later(createGuestPeer, Math.min(1500 * guestRetries, 6000));
+      } else {
+        setStatus("Verbindungsproblem", "bad");
+        showBanner("Die Verbindung konnte nicht aufgebaut werden. Internetverbindung prüfen und noch einmal versuchen.",
+          "Erneut versuchen", function(){ guestRetries = 0; hideBanner(); createGuestPeer(); });
+      }
       return;
     }
     setStatus("Verbindungsproblem", "bad");
