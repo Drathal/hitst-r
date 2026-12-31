@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.3.0 – 2026-12-31
+
+- Fix „Song konnte nicht geladen werden“: Die Preview-URLs (und Cover)
+  von 333 der 339 kuratierten Songs sind jetzt vorab per
+  `resolve-previews.js` aufgelöst, per HTTP verifiziert und in
+  `index.html` eingebettet. Startkarten und geheimer Song brauchen zur
+  Laufzeit keine iTunes-Suche mehr (vorher: 5 parallele JSONP-Suchen
+  mit 6-s-Timeout pro Karte – ein langsamer Batch reichte für den
+  Fehler). Die 6 Songs ohne iTunes-Preview kommen erst dran, wenn alle
+  eingebetteten durch sind.
+- Fallback-Suche für Songs ohne eingebettete Preview robuster: fetch
+  mit 10-s-Timeout und Retries mit Backoff, kleinere Batches,
+  US-Store als zusätzliche Quelle, JSONP nur noch als letzter Ausweg;
+  Fehler erst nach mehreren echten Fehlversuchen.
+- Lädt eine Preview-URL im Browser nicht, zieht der Host automatisch
+  einen Ersatz-Song (auch wenn der Fehler auf Anaïs’ Seite auftritt),
+  statt dass beide vor einem stummen geheimen Song sitzen.
+- Hosting ist jetzt GitHub Pages (https://drathal.github.io/hitst-r/),
+  README entsprechend aktualisiert; ship.page-Deploy ist Legacy.
+
 ## 1.2.0 – 2026-12-30
 
 - Fix „Der Raum konnte nicht erstellt werden“ / „Verbindung wird erneuert…“:

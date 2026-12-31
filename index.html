@@ -264,185 +264,359 @@
 <script src="https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js"></script>
 <script>
 "use strict";
-/* Kuratierte Songliste: [Titel, Artist, Erscheinungsjahr der Single] */
+/* Kuratierte Songliste: [Titel, Artist, Erscheinungsjahr der Single,
+   iTunes-Preview-URL, Cover-URL]. Preview/Cover sind vorab per
+   resolve-previews.js aufgelöst und eingebettet, damit das Spiel zur
+   Laufzeit keine iTunes-Suche braucht. Einträge ohne Preview (im
+   iTunes-Store nicht verfügbar) werden erst gezogen, wenn alle
+   eingebetteten Songs durch sind, und dann per Fallback-Suche versucht. */
 var SONGS = [
   /* 1960er */
-  ["Hey Jude","The Beatles",1968],["(I Can't Get No) Satisfaction","The Rolling Stones",1965],
-  ["Respect","Aretha Franklin",1967],["Good Vibrations","The Beach Boys",1966],
-  ["Like a Rolling Stone","Bob Dylan",1965],["Light My Fire","The Doors",1967],
-  ["Purple Haze","The Jimi Hendrix Experience",1967],["(Sittin' On) The Dock of the Bay","Otis Redding",1968],
-  ["Proud Mary","Creedence Clearwater Revival",1969],["Suspicious Minds","Elvis Presley",1969],
-  ["My Way","Frank Sinatra",1969],["California Dreamin'","The Mamas & the Papas",1965],
-  ["The Sound of Silence","Simon & Garfunkel",1965],["These Boots Are Made for Walkin'","Nancy Sinatra",1966],
-  ["Marmor, Stein und Eisen bricht","Drafi Deutscher",1965],["Ganz in Weiß","Roy Black",1966],
-  ["Azzurro","Adriano Celentano",1968],["Sugar, Sugar","The Archies",1969],
-  ["Venus","Shocking Blue",1969],["Eloise","Barry Ryan",1968],
+  ["Hey Jude","The Beatles",1968,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/fa/a5/ad/faa5ad7b-abf9-5564-626a-0ee0673d76b6/mzaf_18344355317938969733.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/f3/ad/d2/f3add268-3a49-10d4-e7f7-154b9ffc9042/00602537669035.rgb.jpg/300x300bb.jpg"],
+  ["(I Can't Get No) Satisfaction","The Rolling Stones",1965,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/ee/4d/28/ee4d28cd-a465-1334-2863-efda9ea9669b/mzaf_8440807812349084607.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music113/v4/6b/8c/5b/6b8c5bc2-cbf3-5d48-ac10-565dd728802b/13ABKIM00023.rgb.jpg/300x300bb.jpg"],
+  ["Respect","Aretha Franklin",1967,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/69/a4/fd/69a4fd25-dc51-b269-057d-42720d9c2ee5/mzaf_7895690065245675140.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/68/3e/ca/683eca66-cff0-9f78-d63c-1e4ed7912801/603497987856.jpg/300x300bb.jpg"],
+  ["Good Vibrations","The Beach Boys",1966,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/4f/a1/b2/4fa1b2fe-7f99-8a4c-72a9-0804c77f2b58/mzaf_7135940363914090298.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/94/62/6c/94626c44-4657-739e-e639-39ae55e6d2cc/13UABIM03827.rgb.jpg/300x300bb.jpg"],
+  ["Like a Rolling Stone","Bob Dylan",1965,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/a5/68/b1/a568b1af-ff36-c4c4-f8b4-f1ffe5484c3a/mzaf_7213634674974695928.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/f8/ff/c0/f8ffc056-55b4-2033-657d-32492d1eea25/827969239926.jpg/300x300bb.jpg"],
+  ["Light My Fire","The Doors",1967,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/16/91/61/169161d4-4398-b5ab-0b0c-dc97b05e6eab/mzaf_1744138618818968080.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Features115/v4/03/c6/2d/03c62d8a-487f-78c3-8416-488cfac664eb/dj.sboowgda.jpg/300x300bb.jpg"],
+  ["Purple Haze","The Jimi Hendrix Experience",1967,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/bf/ba/6a/bfba6aa6-40a8-f2f8-8246-2e51041fb0cf/mzaf_10404999512672940742.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/53/e9/b9/53e9b9f0-97f4-aac7-ee5b-12c2f2007ad3/884977413878.jpg/300x300bb.jpg"],
+  ["(Sittin' On) The Dock of the Bay","Otis Redding",1968,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/20/7f/14/207f141a-f7e5-26c1-9e5a-b4556444e467/mzaf_18196714768063505974.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/83/e1/02/83e102bb-b5b8-78ea-10ce-8f210211a9a8/603497889945.jpg/300x300bb.jpg"],
+  ["Proud Mary","Creedence Clearwater Revival",1969,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/a3/26/a4/a326a431-d71a-f3ce-7b5e-87dfea60859f/mzaf_10622825217218642309.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/79/39/6d/79396d4f-53bc-4614-d3e8-b5d42ec4be33/14CMGIM00710.rgb.jpg/300x300bb.jpg"],
+  ["Suspicious Minds","Elvis Presley",1969,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/69/80/35/69803593-60c5-51c3-572f-b7c3f0f0dc77/mzaf_9945991278826753290.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/10/53/1d/10531d93-d6d2-996d-516f-5ea58bc4dbfa/884977724691.jpg/300x300bb.jpg"],
+  ["My Way","Frank Sinatra",1969,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/cb/d9/f6/cbd9f62d-6703-54f8-d95f-fdc1d7efe0b5/mzaf_9714336434027105951.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/3a/37/1a/3a371a7e-33fe-85db-0616-0c57ef26fb42/13UAEIM06265.rgb.jpg/300x300bb.jpg"],
+  ["California Dreamin'","The Mamas & the Papas",1965,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/06/c7/c7/06c7c72f-41c9-ed20-f09c-01b9023ea293/mzaf_8014500054256485568.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/10/8d/a4/108da498-8727-eb6e-55f9-972af44265fb/06UMGIM03973.rgb.jpg/300x300bb.jpg"],
+  ["The Sound of Silence","Simon & Garfunkel",1965,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/69/cf/2e/69cf2e60-9b83-7273-e40a-011ef7d43b19/mzaf_6567197042111663365.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/f9/8c/fa/f98cfa9e-282b-8a4f-33bd-ff3de9269963/074640926921.jpg/300x300bb.jpg"],
+  ["These Boots Are Made for Walkin'","Nancy Sinatra",1966,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/34/3e/31/343e31db-9746-9ef2-602a-ac16513f0429/mzaf_14538077395875273996.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/95/e0/e0/95e0e041-fe07-d5c1-1b28-95e3ccf36f88/196292057867.jpg/300x300bb.jpg"],
+  ["Marmor, Stein und Eisen bricht","Drafi Deutscher",1965,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview125/v4/d1/be/fc/d1befc69-c96c-51df-3792-dd44b3d64e79/mzaf_1772062846005313939.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music/y2004/m12/d30/h16/s06.oqrttzoj.jpg/300x300bb.jpg"],
+  ["Ganz in Weiß","Roy Black",1966,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/ff/28/53/ff2853a3-4f77-bbde-ec76-076c1e173184/mzaf_2227923693763389035.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music118/v4/ab/fc/ed/abfced9d-402e-873c-60f0-1303bea76f45/00602527805214.rgb.jpg/300x300bb.jpg"],
+  ["Azzurro","Adriano Celentano",1968,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/e4/19/09/e41909b5-bc04-8a5e-0f73-fbd7e97b9865/mzaf_3782094824024757167.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/3e/e8/42/3ee8423f-cbf9-b3a8-64d1-5ef97bcf1b8b/8023353056410.png/300x300bb.jpg"],
+  ["Sugar, Sugar","The Archies",1969,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/a6/c0/24/a6c024fd-bd8a-ff9d-4eba-73767609ad90/mzaf_16484569894417758736.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/3f/35/9c/3f359c1d-2f7e-2756-3261-a4b053c6c0e6/dj.ohpderqx.jpg/300x300bb.jpg"],
+  ["Venus","Shocking Blue",1969,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/29/9f/cf/299fcf68-0d02-334b-db08-b67af8638b07/mzaf_16609887307113101536.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music/y2005/m10/d06/h13/dj.vfhzjziv.jpg/300x300bb.jpg"],
+  ["Eloise","Barry Ryan",1968,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/6b/5a/1f/6b5a1fe9-1471-1bbc-063b-acde0db95f88/mzaf_6131273306472589417.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/cc/8d/ff/cc8dff9c-a18e-e42d-d60d-9033e758914d/23UM1IM05280.rgb.jpg/300x300bb.jpg"],
   /* 1970er */
-  ["Dancing Queen","ABBA",1976],["Waterloo","ABBA",1974],["Mamma Mia","ABBA",1975],
-  ["Bohemian Rhapsody","Queen",1975],["Imagine","John Lennon",1971],
-  ["Your Song","Elton John",1970],["Rocket Man","Elton John",1972],
-  ["Heroes","David Bowie",1977],["Stayin' Alive","Bee Gees",1977],
-  ["I Feel Love","Donna Summer",1977],["I Will Survive","Gloria Gaynor",1978],
-  ["Y.M.C.A.","Village People",1978],["Daddy Cool","Boney M.",1976],
-  ["Rivers of Babylon","Boney M.",1978],["Rasputin","Boney M.",1978],
-  ["Another Brick in the Wall, Pt. 2","Pink Floyd",1979],["Message in a Bottle","The Police",1979],
-  ["Don't Stop 'Til You Get Enough","Michael Jackson",1979],["Highway to Hell","AC/DC",1979],
-  ["Paranoid","Black Sabbath",1970],["Superstition","Stevie Wonder",1972],
-  ["What's Going On","Marvin Gaye",1971],["Ain't No Sunshine","Bill Withers",1971],
-  ["Maggie May","Rod Stewart",1971],["Get It On","T. Rex",1971],
-  ["Cum On Feel the Noize","Slade",1973],["Can the Can","Suzi Quatro",1973],
-  ["Dreams","Fleetwood Mac",1977],["Le Freak","Chic",1978],
-  ["September","Earth, Wind & Fire",1978],["Autobahn","Kraftwerk",1974],
-  ["Die Roboter","Kraftwerk",1978],["Alles klar auf der Andrea Doria","Udo Lindenberg",1973],
-  ["Griechischer Wein","Udo Jürgens",1974],["Du","Peter Maffay",1970],
-  ["Ti amo","Howard Carpendale",1977],["Er gehört zu mir","Marianne Rosenberg",1975],
-  ["Dschinghis Khan","Dschinghis Khan",1979],["Ein Bett im Kornfeld","Jürgen Drews",1976],
-  ["Anita","Costa Cordalis",1976],["Über den Wolken","Reinhard Mey",1974],
+  ["Dancing Queen","ABBA",1976,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/9a/c1/a4/9ac1a457-6b2d-91f2-a74a-5e2ee7241d69/mzaf_15132640738584640960.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music112/v4/dc/f7/90/dcf790c3-7c63-f7b3-e57b-5a8747a8ebbe/14UMGIM11148.rgb.jpg/300x300bb.jpg"],
+  ["Waterloo","ABBA",1974,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/c6/7c/00/c67c008a-125e-816b-d605-13029848a14d/mzaf_9917084468265042979.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/60/f8/a6/60f8a6bc-e875-238d-f2f8-f34a6034e6d2/14UMGIM07615.rgb.jpg/300x300bb.jpg"],
+  ["Mamma Mia","ABBA",1975,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/5e/c1/d7/5ec1d76a-eed3-7eb4-b3b3-1680c4641e66/mzaf_8293232379529937030.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music112/v4/dc/f7/90/dcf790c3-7c63-f7b3-e57b-5a8747a8ebbe/14UMGIM11148.rgb.jpg/300x300bb.jpg"],
+  ["Bohemian Rhapsody","Queen",1975,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/44/10/de/4410de9b-4b10-c763-baf8-c4911c032248/mzaf_3700911105004619705.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/62/2e/97/622e97c4-d620-2ae1-2a47-a32e16a01492/602567988847.jpg/300x300bb.jpg"],
+  ["Imagine","John Lennon",1971,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/5a/54/35/5a54358c-9c9f-66db-fe4e-e677ba889f56/mzaf_264057399856026028.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/58/c8/24/58c82410-0d31-e5fc-6a45-e5bd6a6658df/18UMGIM52733.rgb.jpg/300x300bb.jpg"],
+  ["Your Song","Elton John",1970,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/53/35/f8/5335f8d6-90e8-a348-f1dd-7fef886caa48/mzaf_292979939397370485.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music123/v4/fb/07/22/fb0722ae-e0b7-1f4b-7066-ab6dd8f99bff/06UMGIM35178.rgb.jpg/300x300bb.jpg"],
+  ["Rocket Man","Elton John",1972,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/8c/09/6d/8c096da7-10b6-422b-51b6-f1f97a66380d/mzaf_5290536375751623365.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/75/b6/da/75b6da76-a3e0-6a77-cbe5-ad6c42cb0692/06UMGIM48050.rgb.jpg/300x300bb.jpg"],
+  ["Heroes","David Bowie",1977,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/77/bb/03/77bb03b5-6dce-687e-f35a-b1c585bb6199/mzaf_15764101786703400927.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music3/v4/be/a8/4a/bea84ac2-6f3c-c99e-e849-cdcbe7f857ea/horns-soundtrack_2400.jpg/300x300bb.jpg"],
+  ["Stayin' Alive","Bee Gees",1977,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/36/ed/d6/36edd6a5-2093-3aea-43f3-318f2b75373b/mzaf_14646237435212422067.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music123/v4/94/a7/5f/94a75fd1-17da-3a38-42dc-c5e35bf56046/16UMGIM86639.rgb.jpg/300x300bb.jpg"],
+  ["I Feel Love","Donna Summer",1977,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/f6/f2/f0/f6f2f08a-a788-a354-b5ed-b4a71f8a58da/mzaf_11155681679719877923.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/82/13/19/8213190b-60a9-95cd-9cc0-0948e08a085a/06UMGIM05259.rgb.jpg/300x300bb.jpg"],
+  ["I Will Survive","Gloria Gaynor",1978,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/e7/40/66/e74066a0-d000-1896-cd2e-7b2bc97393ad/mzaf_6935563640938257821.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music128/v4/33/12/df/3312dfbf-2cd2-e149-1ccb-9688e2a60980/00731454913720.rgb.jpg/300x300bb.jpg"],
+  ["Y.M.C.A.","Village People",1978,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/5d/98/fe/5d98fe1f-27c6-19c0-df61-9548c38a8c81/mzaf_7269313585203455205.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music/a7/03/22/mzi.wafixwot.jpg/300x300bb.jpg"],
+  ["Daddy Cool","Boney M.",1976,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/aa/99/a7/aa99a748-131d-e53f-6924-c07e0e36a51f/mzaf_11972785514262962237.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/be/63/53/be635371-4905-7fd2-43d8-ab07d5a8dffb/mzi.nnfnjavr.jpg/300x300bb.jpg"],
+  ["Rivers of Babylon","Boney M.",1978,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/4d/35/1e/4d351e0b-1f99-d37d-24e8-2bb3e5af3500/mzaf_7232175419149004831.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music114/v4/3c/62/37/3c623771-cd39-b955-02f6-3ad01b2b30f9/888880774378.jpg/300x300bb.jpg"],
+  ["Rasputin","Boney M.",1978,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/bc/d4/e1/bcd4e148-12ce-a58f-a41d-0bff03df1779/mzaf_13074290728305647647.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Features/21/d9/4d/dj.ncdclret.jpg/300x300bb.jpg"],
+  ["Another Brick in the Wall, Pt. 2","Pink Floyd",1979,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/8c/b6/a2/8cb6a226-21e5-df5b-03fa-9dde4bba99ac/mzaf_9951390547454299125.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/3f/12/0e/3f120eeb-f199-e4e0-e54e-95eb95961e50/886445636093.jpg/300x300bb.jpg"],
+  ["Message in a Bottle","The Police",1979,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/91/14/d5/9114d51a-f1b8-bfae-f984-2f31760ce3a2/mzaf_4571318659866079499.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/42/b7/db/42b7dbe1-d13f-c600-5b78-daa57c5d0f08/06UMGIM50761.rgb.jpg/300x300bb.jpg"],
+  ["Don't Stop 'Til You Get Enough","Michael Jackson",1979,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/02/8b/f4/028bf436-7279-0dd0-4b10-adbf2275ab80/mzaf_7743925534490811276.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/0c/fe/a3/0cfea324-57c1-d530-5248-9bb591bbd7bf/074643574525.jpg/300x300bb.jpg"],
+  ["Highway to Hell","AC/DC",1979,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/bd/8c/8a/bd8c8a51-ca40-636b-a43b-9f513aecc69e/mzaf_1239996645587378749.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Features125/v4/bb/a2/f0/bba2f0d7-4d9e-c617-d49e-3ae02fd5d440/dj.xbkfgllk.jpg/300x300bb.jpg"],
+  ["Paranoid","Black Sabbath",1970,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview124/v4/db/4a/48/db4a48f4-01a3-ab8e-f0ff-b2cff713142f/mzaf_1687608787420965868.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music114/v4/01/94/4e/01944efa-e44e-c618-3b38-a054a4ba00c2/5414939682070.jpg/300x300bb.jpg"],
+  ["Superstition","Stevie Wonder",1972,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/59/4b/88/594b880c-4744-0510-775c-73d8b06567e8/mzaf_14855748840810986812.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music114/v4/62/61/61/626161c0-f4d7-e6ff-8586-768340ef278f/00602537002382.rgb.jpg/300x300bb.jpg"],
+  ["What's Going On","Marvin Gaye",1971,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/08/f3/f4/08f3f452-b24f-e25b-92bc-15850f1bdc6a/mzaf_14002930736666872327.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music112/v4/76/36/2d/76362d74-cb7a-8ef9-104e-cde1d858e9a9/20UMGIM95279.rgb.jpg/300x300bb.jpg"],
+  ["Ain't No Sunshine","Bill Withers",1971,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview126/v4/c1/97/a5/c197a504-bc13-0709-3f6f-904026c782dd/mzaf_11719507637175591282.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/1b/b9/16/1bb9167c-e0eb-5418-960d-e9adb61d0fdd/mzi.kqpazwnw.jpg/300x300bb.jpg"],
+  ["Maggie May","Rod Stewart",1971,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/18/e1/65/18e1658d-5aa7-e8f5-cc8d-201352614a3e/mzaf_833947314586663659.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music112/v4/7d/4f/20/7d4f200e-7b9f-1240-74ee-0fbb9a30c178/12UMGIM10698.rgb.jpg/300x300bb.jpg"],
+  ["Get It On","T. Rex",1971,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/43/e6/5a/43e65ae3-0a47-835a-a207-a3c2ed90423f/mzaf_8835832786081803710.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/92/3a/99/923a9920-2a86-e7e3-b177-949dd6c1d023/00602537055876.rgb.jpg/300x300bb.jpg"],
+  ["Cum On Feel the Noize","Slade",1973,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/88/22/1a/88221af4-4211-6544-bc9e-e97991860b79/mzaf_10268984059858283873.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/75/15/83/7515832c-b16f-7c30-d4a4-ada701444837/4050538987546_Cover.jpg/300x300bb.jpg"],
+  ["Can the Can","Suzi Quatro",1973,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/73/74/b9/7374b9bc-1484-05c7-b931-e88783660972/mzaf_14318514423759556724.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music112/v4/35/8b/ba/358bbabf-4e1b-c82c-07aa-0cfd20f23036/5054526649217.png/300x300bb.jpg"],
+  ["Dreams","Fleetwood Mac",1977,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/d4/37/e7/d437e72a-c41b-332c-f196-bee295a9d673/mzaf_11574904347171701919.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/4d/13/ba/4d13bac3-d3d5-7581-2c74-034219eadf2b/081227970949.jpg/300x300bb.jpg"],
+  ["Le Freak","Chic",1978,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/97/28/92/9728928d-4808-55d4-c7c3-00e73253367b/mzaf_9395163819277794717.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Features114/v4/49/e1/78/49e178f5-0d78-9ef5-4bc7-25a810dea995/dj.etkcfosv.jpg/300x300bb.jpg"],
+  ["September","Earth, Wind & Fire",1978,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/77/93/c4/7793c4f4-a834-97f0-ec38-685e2d3d95d3/mzaf_4969122594945994096.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/5d/66/3b/5d663b1f-dcc9-030d-0cf1-fc5d344d391d/886447618448.jpg/300x300bb.jpg"],
+  ["Autobahn","Kraftwerk",1974,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/1e/f3/40/1ef3402a-3f06-85e4-7bfc-b1d59a752fca/mzaf_1175502227277490848.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/58/d9/37/58d93768-10ae-680c-fab3-7fec6ecab1fc/5099969958656.jpg/300x300bb.jpg"],
+  ["Die Roboter","Kraftwerk",1978,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/06/72/f8/0672f825-9a22-8d1d-6347-ab76348ce220/mzaf_12176443135310631191.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music114/v4/47/7a/51/477a51dd-b1e0-6d1f-2a0c-58804c51741e/5099969958953.jpg/300x300bb.jpg"],
+  ["Alles klar auf der Andrea Doria","Udo Lindenberg",1973,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/3b/44/b0/3b44b01b-7f78-640a-c26d-03a6c40651c5/mzaf_7126695372552935737.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music/y2005/m08/d23/h19/mzi.ixpsgxxc.jpg/300x300bb.jpg"],
+  ["Griechischer Wein","Udo Jürgens",1974,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview125/v4/19/09/c7/1909c714-4e58-beb4-3069-1f10c19abbd9/mzaf_7593899784120483406.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/77/ba/ab/77baabdd-4ff9-77df-514f-e9881dafa6f5/828768175620.jpg/300x300bb.jpg"],
+  ["Du","Peter Maffay",1970,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview115/v4/9f/65/ad/9f65ade2-1a2e-0331-f855-17f9490cbf9e/mzaf_14365932077661469198.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Features/15/0d/3c/dj.ubsukwso.jpg/300x300bb.jpg"],
+  ["Ti amo","Howard Carpendale",1977,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/13/da/1c/13da1c4b-2603-1be0-262e-9101bce68dd4/mzaf_3484912713528137151.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music128/v4/e8/02/5e/e8025e16-9d1a-03c2-04a6-6b3dd8acf160/00724359401256.rgb.jpg/300x300bb.jpg"],
+  ["Er gehört zu mir","Marianne Rosenberg",1975,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview125/v4/09/d7/53/09d753aa-c944-e1be-e6e3-51496670cbe6/mzaf_4972839362060921444.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music/v4/18/60/de/1860de4d-81f9-eebd-b3c9-9f2f2e303bd6/886444162852.jpg/300x300bb.jpg"],
+  ["Dschinghis Khan","Dschinghis Khan",1979,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/00/a3/79/00a3795a-4335-4ddd-937f-f9ce114f6469/mzaf_11053312260563412357.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/f8/e8/c7/f8e8c7e0-ddb2-ba35-9a7e-a53538c0c5d7/743211328425.jpg/300x300bb.jpg"],
+  ["Ein Bett im Kornfeld","Jürgen Drews",1976,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/f0/cb/5f/f0cb5f14-9a9e-aba6-4aa7-45a73e42f1b9/mzaf_4280475777711550378.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music114/v4/ad/02/3d/ad023dc4-e7c9-8a41-2835-a3fde277c8a6/mzi.xporwcxk.jpg/300x300bb.jpg"],
+  ["Anita","Costa Cordalis",1976,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/be/b7/32/beb732b3-47b6-350e-895b-fa3d7f8b1f01/mzaf_15328902995817036487.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music/a1/a4/c6/mzi.fdoawcds.jpg/300x300bb.jpg"],
+  ["Über den Wolken","Reinhard Mey",1974,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/df/50/1b/df501b66-4626-44f0-510a-37f27aad6eb6/mzaf_13900115074218730746.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/31/5e/71/315e714a-29af-fa5b-cb42-2dd0ba1dd308/13UABIM36073.rgb.jpg/300x300bb.jpg"],
   /* 1980er */
-  ["Billie Jean","Michael Jackson",1983],["Like a Virgin","Madonna",1984],
-  ["Purple Rain","Prince",1984],["Kiss","Prince",1986],
-  ["Born in the U.S.A.","Bruce Springsteen",1984],["Take On Me","a-ha",1985],
-  ["Wake Me Up Before You Go-Go","Wham!",1984],["Careless Whisper","George Michael",1984],
-  ["What's Love Got to Do with It","Tina Turner",1984],["Money for Nothing","Dire Straits",1985],
-  ["Another One Bites the Dust","Queen",1980],["Under Pressure","Queen",1981],
-  ["Call Me","Blondie",1980],["Every Breath You Take","The Police",1983],
-  ["Sweet Dreams (Are Made of This)","Eurythmics",1983],["Just Can't Get Enough","Depeche Mode",1981],
-  ["Personal Jesus","Depeche Mode",1989],["Blue Monday","New Order",1983],
-  ["West End Girls","Pet Shop Boys",1985],["Forever Young","Alphaville",1984],
-  ["99 Luftballons","Nena",1983],["Rock Me Amadeus","Falco",1985],
-  ["Der Kommissar","Falco",1981],["Major Tom (Völlig losgelöst)","Peter Schilling",1982],
-  ["Da Da Da","Trio",1982],["Codo","DÖF",1983],
-  ["Skandal im Sperrbezirk","Spider Murphy Gang",1981],["Sternenhimmel","Hubert Kah",1982],
-  ["Goldener Reiter","Joachim Witt",1981],["You're My Heart, You're My Soul","Modern Talking",1984],
-  ["Cheri, Cheri Lady","Modern Talking",1985],["Maria Magdalena","Sandra",1985],
-  ["Ohne dich (schlaf ich heut Nacht nicht ein)","Münchener Freiheit",1986],
-  ["Westerland","Die Ärzte",1988],["Hier kommt Alex","Die Toten Hosen",1988],
-  ["Männer","Herbert Grönemeyer",1984],["Flugzeuge im Bauch","Herbert Grönemeyer",1984],
-  ["Sexy","Marius Müller-Westernhagen",1989],["With or Without You","U2",1987],
-  ["Welcome to the Jungle","Guns N' Roses",1987],["Livin' on a Prayer","Bon Jovi",1986],
-  ["The Final Countdown","Europe",1986],["I Wanna Dance with Somebody","Whitney Houston",1987],
-  ["Never Gonna Give You Up","Rick Astley",1987],["Push It","Salt-N-Pepa",1987],
-  ["Fight for Your Right","Beastie Boys",1986],["Master of Puppets","Metallica",1986],
-  ["Ace of Spades","Motörhead",1980],["Love Will Tear Us Apart","Joy Division",1980],
-  ["Just Like Heaven","The Cure",1987],["This Charming Man","The Smiths",1983],
-  ["Burning Down the House","Talking Heads",1983],["Sledgehammer","Peter Gabriel",1986],
-  ["In the Air Tonight","Phil Collins",1981],["Girls Just Want to Have Fun","Cyndi Lauper",1983],
-  ["Total Eclipse of the Heart","Bonnie Tyler",1983],["Eye of the Tiger","Survivor",1982],
-  ["Africa","Toto",1982],["Don't Stop Believin'","Journey",1981],
-  ["All Night Long","Lionel Richie",1983],["I Just Called to Say I Love You","Stevie Wonder",1984],
-  ["Like a Prayer","Madonna",1989],["Girl You Know It's True","Milli Vanilli",1988],
-  ["Pump Up the Jam","Technotronic",1989],["Ba-Ba-Banküberfall","Erste Allgemeine Verunsicherung",1985],
+  ["Billie Jean","Michael Jackson",1983,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/dc/bc/8a/dcbc8a3e-4ce1-c00d-cc02-eda2212053c7/mzaf_8347559338388601510.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/32/4f/fd/324ffda2-9e51-8f6a-0c2d-c6fd2b41ac55/074643811224.jpg/300x300bb.jpg"],
+  ["Like a Virgin","Madonna",1984,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/8d/d6/51/8dd65169-ee3e-9fac-5166-8dbb18eddd9e/mzaf_13860079520336234165.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/8e/80/32/8e803264-c925-14dd-3412-2d7652c3df7b/mzi.wxptosaa.jpg/300x300bb.jpg"],
+  ["Purple Rain","Prince",1984,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/76/17/ba/7617bae9-013f-3e37-cd89-41998f6ed902/mzaf_15080256781020707908.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Features/ca/5f/c7/dj.xgrzfdhn.jpg/300x300bb.jpg"],
+  ["Kiss","Prince",1986,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/da/48/98/da48985c-a43a-df20-e795-3a9c8dd193bb/mzaf_13129356430453756419.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/a7/04/dc/a704dce9-7671-9f42-4584-57bb7f822530/075992539562.jpg/300x300bb.jpg"],
+  ["Born in the U.S.A.","Bruce Springsteen",1984,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/05/68/bf/0568bf82-02e9-dd99-b3a7-0b4b7a2c2fc9/mzaf_975570673053529263.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/32/72/68/327268ba-b9dd-b322-2a16-bdd0212df48c/074643865326.jpg/300x300bb.jpg"],
+  ["Take On Me","a-ha",1985,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/f2/03/4f/f2034f41-707f-7111-bc63-e5d3cf7f2240/mzaf_17215043934336702540.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music/c6/e1/c8/mzi.ixgzfcmc.jpg/300x300bb.jpg"],
+  ["Wake Me Up Before You Go-Go","Wham!",1984,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/35/99/9e/35999e3f-480b-158a-2149-fa8ff249f882/mzaf_10746700119453640305.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/bc/28/31/bc2831e9-2646-098a-96c4-adc2e2c901bb/dj.tefnkxmm.jpg/300x300bb.jpg"],
+  ["Careless Whisper","George Michael",1984,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/7c/bb/d8/7cbbd80c-29a1-6142-d0f3-de33e8569a0e/mzaf_12978360432335063808.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/89/46/95/8946959a-e959-f22d-ced2-745feb799454/mzm.upagbaeg.jpg/300x300bb.jpg"],
+  ["What's Love Got to Do with It","Tina Turner",1984,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/29/ff/64/29ff64bb-fc6f-714e-9910-e9c89d135d39/mzaf_13259523943446020263.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/aa/8b/89/aa8b89fc-0917-bb27-62d3-64161cb8d658/724359032153.jpg/300x300bb.jpg"],
+  ["Money for Nothing","Dire Straits",1985,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/8a/c8/eb/8ac8eb86-c0c9-250d-2032-81953e5f4f04/mzaf_17594716284023576492.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/37/8b/4e/378b4e69-a464-d60b-3b6f-555e7a98937a/196871015233.jpg/300x300bb.jpg"],
+  ["Another One Bites the Dust","Queen",1980,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/e4/25/66/e42566d0-33f0-5650-ca09-50e190a4a59c/mzaf_12362097040607209924.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/b0/ca/05/b0ca05aa-29c9-4e01-5a16-f6fa06bce05c/602527594347.jpg/300x300bb.jpg"],
+  ["Under Pressure","Queen",1981,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/fe/a2/60/fea260bf-8390-4411-66bb-504f9f4422ff/mzaf_1005818559027979266.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/93/ae/8b/93ae8bda-3b31-0745-221c-39e73794f31c/190295919870.jpg/300x300bb.jpg"],
+  ["Call Me","Blondie",1980,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/b1/13/b5/b113b569-8639-b071-9199-3c8f8fb0d3a9/mzaf_2541938402474802623.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music112/v4/72/73/8f/72738f62-d8a1-f1f9-e84d-244ff697d1db/13UABIM56926.rgb.jpg/300x300bb.jpg"],
+  ["Every Breath You Take","The Police",1983,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/33/55/ce/3355ceb6-679b-dede-bc9e-20240c173541/mzaf_2582695436913795899.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/62/e1/fa/62e1fa25-2c44-49d9-de33-34ab053ba5a7/07UMGIM08073.rgb.jpg/300x300bb.jpg"],
+  ["Sweet Dreams (Are Made of This)","Eurythmics",1983,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/b8/b9/e0/b8b9e080-a908-d3aa-addd-e6d4e06f211e/mzaf_15705804610601659545.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Features124/v4/f6/4c/96/f64c9659-adf6-3256-1193-9e02bc14cc3a/dj.qmleubcf.jpg/300x300bb.jpg"],
+  ["Just Can't Get Enough","Depeche Mode",1981,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/df/01/a6/df01a693-b844-6575-c41f-4410397c51b6/mzaf_16786502216973236959.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/19/b8/13/19b81309-d81c-66f7-25b5-ecf545bc2db7/0094635797954.jpg/300x300bb.jpg"],
+  ["Personal Jesus","Depeche Mode",1989,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/c6/2f/20/c62f2057-3e4a-f733-24c6-178b818520b6/mzaf_13207811682240601624.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music/v4/38/c8/e7/38c8e715-4b95-e566-5587-65a19b762a54/0094638087151.jpg/300x300bb.jpg"],
+  ["Blue Monday","New Order",1983,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/0f/43/1c/0f431c1a-119c-6614-2736-3fbc4c8a597c/mzaf_3646998447648845325.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music114/v4/31/2e/2d/312e2da7-6277-3f91-221a-bc0739a8183b/mzi.kjsrfisp.jpg/300x300bb.jpg"],
+  ["West End Girls","Pet Shop Boys",1985,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/b5/90/09/b5900978-bbfb-7e6c-93d8-0fe4713211da/mzaf_16813858284806810472.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/3a/00/04/3a0004fb-5532-fa36-f7cd-01a2b3da8efd/190295758547.jpg/300x300bb.jpg"],
+  ["Forever Young","Alphaville",1984,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/da/f4/b2/daf4b26a-83da-1e34-bbba-546e253798c7/mzaf_14148949332076372597.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music/y2005/m06/d22/h05/s05.qwwmqauc.jpg/300x300bb.jpg"],
+  ["99 Luftballons","Nena",1983,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/a7/6e/fb/a76efb31-b380-673f-886d-a31b8f763815/mzaf_1652288231289913225.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music128/v4/58/b3/df/58b3df70-d2e0-80e9-3f98-87d63fb9f02e/0859381162407.jpg/300x300bb.jpg"],
+  ["Rock Me Amadeus","Falco",1985,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/38/f1/bf/38f1bf40-d1ed-dc71-202e-c2d81017d704/mzaf_601840885009119783.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/42/99/ed/4299ed02-66b7-79a7-7e11-c87065b739e6/mzi.dhytpvnu.jpg/300x300bb.jpg"],
+  ["Der Kommissar","Falco",1981,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/c9/72/d4/c972d4df-7d3a-b054-625c-8cf36602b1cc/mzaf_18326063542412012355.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Features114/v4/a1/aa/38/a1aa38c0-4da2-46f5-9e48-6afe56a939ff/dj.wbmkdvlg.jpg/300x300bb.jpg"],
+  ["Major Tom (Völlig losgelöst)","Peter Schilling",1982,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/33/0a/0d/330a0dc3-4907-526c-0368-02db3e2eed3d/mzaf_50862650409830659.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/af/54/e5/af54e5f6-5648-0530-49eb-7054ec412802/mzi.guixkszs.jpg/300x300bb.jpg"],
+  ["Da Da Da","Trio",1982,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/69/3d/59/693d59a7-831f-308f-8326-eba736b5d02a/mzaf_11476905596866511874.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/0c/4b/1b/0c4b1b23-ccef-71cd-5bea-08420792bbf2/00731455274424.rgb.jpg/300x300bb.jpg"],
+  ["Codo","DÖF",1983,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/2b/c0/b4/2bc0b4d7-ac9c-b4a8-ad03-c53c5dcc06c6/mzaf_11627770785638036986.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music/bb/6b/1d/mzi.gteuuusb.jpg/300x300bb.jpg"],
+  ["Skandal im Sperrbezirk","Spider Murphy Gang",1981,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview115/v4/5e/a3/24/5ea32455-0211-b04f-1b56-81c66173efd6/mzaf_14648414605802226883.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music71/v4/6b/87/41/6b874125-aa17-3b1f-90f6-8fbac593bd63/5099931968256.jpg/300x300bb.jpg"],
+  ["Sternenhimmel","Hubert Kah",1982,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/33/04/72/330472fc-a55c-bac5-3b04-e218abf558c2/mzaf_12780731843608024633.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music118/v4/4d/9a/69/4d9a697c-7ad1-3fef-2285-6bc5c264e284/00602537364381.rgb.jpg/300x300bb.jpg"],
+  ["Goldener Reiter","Joachim Witt",1981,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/d5/02/c8/d502c869-4159-2455-5cc6-4011863ce258/mzaf_18426479735129108220.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music128/v4/88/a5/e4/88a5e4fa-be1c-4b1a-6aaf-a9b4098ca3ab/842474181713.jpg/300x300bb.jpg"],
+  ["You're My Heart, You're My Soul","Modern Talking",1984,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/d4/5e/1b/d45e1b8a-9628-5a2f-a605-5c2ac5be235b/mzaf_10720518036691292149.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/b0/99/e8/b099e8f1-370d-7814-c75f-ae2e5313aaf6/mzi.ghqlcxdt.jpg/300x300bb.jpg"],
+  ["Cheri, Cheri Lady","Modern Talking",1985,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/ad/73/e4/ad73e486-43fc-ce78-ae8f-ceade7d9d59d/mzaf_13067233875530112645.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music/1d/c3/20/mzi.glbimmxp.jpg/300x300bb.jpg"],
+  ["Maria Magdalena","Sandra",1985,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/21/93/a8/2193a856-4626-9ee9-f171-fa4629095ac1/mzaf_17493633751326592408.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/8d/14/86/8d148687-6858-0199-0042-afc563ad8d03/00077778696650.jpg/300x300bb.jpg"],
+  ["Ohne dich (schlaf ich heut Nacht nicht ein)","Münchener Freiheit",1986,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/8f/14/d7/8f14d7bf-2f7c-ebdb-7b88-d3a7a8db98d0/mzaf_13097502796743649801.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/8a/2b/74/8a2b7417-f45d-6a95-7d2c-9588b6ed1409/mzi.sulopkyt.jpg/300x300bb.jpg"],
+  ["Westerland","Die Ärzte",1988,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/cc/c4/2d/ccc42dcf-2efb-fb25-ad34-5262806e3e4e/mzaf_6245613827514500898.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music114/v4/0e/39/00/0e3900e0-375b-cc37-27c2-5faa7028586f/886448669586.jpg/300x300bb.jpg"],
+  ["Hier kommt Alex","Die Toten Hosen",1988,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/3b/85/02/3b8502a8-2f32-d2a9-e7b2-c4d08d93b6cc/mzaf_16371045974612392262.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music112/v4/36/1f/57/361f5737-18c7-5a48-40a1-2ad7af9d7c75/652450891969.jpg/300x300bb.jpg"],
+  ["Männer","Herbert Grönemeyer",1984,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/a5/97/72/a5977274-6982-bb64-79db-43578f974163/mzaf_3541195977681608889.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music7/v4/e9/40/dd/e940dde3-9eb3-a438-1b07-9c1ea094d5eb/05099995601151.jpg/300x300bb.jpg"],
+  ["Flugzeuge im Bauch","Herbert Grönemeyer",1984,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/3f/c5/b4/3fc5b4ab-a5e4-d2b9-fe7f-8de91a0fa337/mzaf_5814494880909764979.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music7/v4/e9/40/dd/e940dde3-9eb3-a438-1b07-9c1ea094d5eb/05099995601151.jpg/300x300bb.jpg"],
+  ["Sexy","Marius Müller-Westernhagen",1989,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview115/v4/6c/64/bb/6c64bb8e-81d7-181b-3e88-bb34c79ea202/mzaf_11622111745666801632.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music/90/f8/ab/mzi.oycitvbh.jpg/300x300bb.jpg"],
+  ["With or Without You","U2",1987,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/9a/ce/62/9ace62fb-ddf9-bc19-1097-0c9361e88f7f/mzaf_4436509018944125000.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/d9/cd/b2/d9cdb23f-37a3-9c90-4bbf-e4b99c6b8228/17UMGIM84937.rgb.jpg/300x300bb.jpg"],
+  ["Welcome to the Jungle","Guns N' Roses",1987,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/1f/70/d6/1f70d6e8-edab-5ea1-4c3b-e51744cc79c7/mzaf_2766266430694093633.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/56/47/b7/5647b700-6b9d-9e72-ec9f-51140b6d4492/00602567673781.rgb.jpg/300x300bb.jpg"],
+  ["Livin' on a Prayer","Bon Jovi",1986,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/08/30/05/08300556-ddbc-1912-fab7-ae01fdc925cb/mzaf_1596311848900635251.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/3c/96/b3/3c96b3cb-59c0-9641-cfad-a33346ab87f9/24UMGIM83177.rgb.jpg/300x300bb.jpg"],
+  ["The Final Countdown","Europe",1986,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/d3/5b/d9/d35bd9a3-d105-95d8-ba29-0f5c6b8e764b/mzaf_7609183394807520180.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/00/4d/a9/004da9d2-9b4f-99f4-d396-72ec786fb88c/696998575721.jpg/300x300bb.jpg"],
+  ["I Wanna Dance with Somebody","Whitney Houston",1987,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/bd/5a/4c/bd5a4caa-2797-b44b-dff8-f8945dfa0bd6/mzaf_14421820270862933893.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music/6e/5e/32/mzi.yheedrpb.jpg/300x300bb.jpg"],
+  ["Never Gonna Give You Up","Rick Astley",1987,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/0a/05/07/0a050714-9dd1-3224-f17f-9765a081e1e7/mzaf_9758921650738173524.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music114/v4/69/5b/e3/695be316-9ddf-7262-177c-e37edd599602/0888880777768.jpg/300x300bb.jpg"],
+  ["Push It","Salt-N-Pepa",1987,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/a4/6c/31/a46c3181-11fc-a97f-9dd2-5ee544ea6249/mzaf_3443462140320458793.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music118/v4/28/e4/b5/28e4b555-a187-16fb-cc7d-328c17ed72df/00602567830252.rgb.jpg/300x300bb.jpg"],
+  ["Fight for Your Right","Beastie Boys",1986,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/81/ed/1b/81ed1bad-3be1-3bc6-9425-a1008485dd37/mzaf_10760364814248560971.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music114/v4/e4/d7/81/e4d781e8-bd3f-486a-cd18-e9b3a7d12b34/00731452735126.rgb.jpg/300x300bb.jpg"],
+  ["Master of Puppets","Metallica",1986,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/ad/96/fa/ad96fa6f-9298-8d69-9b6e-c6a7fe14ed2a/mzaf_16224961275133648365.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music112/v4/82/9a/c0/829ac046-9ef9-b027-3257-c2ed6a515707/17UM1IM18688.rgb.jpg/300x300bb.jpg"],
+  ["Ace of Spades","Motörhead",1980,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/c9/92/05/c992051c-dc1e-eed5-b153-3bd6d9c5d581/mzaf_12000067792525113010.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music122/v4/4a/f9/88/4af988c8-5a08-72e1-a97f-7b8d2010cc40/5414939548673.jpg/300x300bb.jpg"],
+  ["Love Will Tear Us Apart","Joy Division",1980,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/0e/19/46/0e19465d-c451-6a72-4310-15e6d37bb87e/mzaf_10253765062666607052.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music/d9/1d/3f/mzi.gwtrsqyi.jpg/300x300bb.jpg"],
+  ["Just Like Heaven","The Cure",1987,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/fe/a7/6e/fea76ef4-7d34-cacc-fe42-4bb8cd7e26c9/mzaf_10432640893848715301.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/fd/68/0a/fd680af9-f843-535c-3836-a9572bf53e96/06UMGIM44997.rgb.jpg/300x300bb.jpg"],
+  ["This Charming Man","The Smiths",1983,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/40/de/cd/40decdaf-e59c-539d-a879-a48905d815c4/mzaf_5897989624836865313.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music122/v4/9d/b2/b0/9db2b04c-d7b2-050b-5c9e-4f64c6e03a3a/745099189228.jpg/300x300bb.jpg"],
+  ["Burning Down the House","Talking Heads",1983,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/73/2b/46/732b4661-13f7-8b46-b489-a62a2ed4ac33/mzaf_7927905953790506418.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/23/8a/83/238a8346-7a18-a507-ccb7-a86cbaee9d7c/mzi.orgozngz.jpg/300x300bb.jpg"],
+  ["Sledgehammer","Peter Gabriel",1986,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/4e/01/52/4e01522c-0bd3-6598-7a66-c1dee4709a9f/mzaf_11065350557733876692.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/7a/ee/3a/7aee3ac5-7627-0c97-e859-19ae7a6320b1/So_cover_iTunes_copy.jpg/300x300bb.jpg"],
+  ["In the Air Tonight","Phil Collins",1981,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/05/3b/80/053b8034-f220-2952-6220-8f4117d6e126/mzaf_9473828645058223239.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/d2/d8/d6/d2d8d6ad-85d4-7024-9726-e1f312beb522/603497889754.jpg/300x300bb.jpg"],
+  ["Girls Just Want to Have Fun","Cyndi Lauper",1983,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/6a/17/cf/6a17cffc-3d8f-96cf-9796-3b1894c87081/mzaf_4651252225789153600.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/06/aa/19/06aa194a-56af-5dfd-aeae-7fae8c8ea97a/886444329651.jpg/300x300bb.jpg"],
+  ["Total Eclipse of the Heart","Bonnie Tyler",1983,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/47/3d/35/473d35b3-b379-12d9-8fbf-88299e3cad7e/mzaf_5191559564499798673.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/20/74/b8/2074b81d-d546-b0c2-d85b-dda3a5e17661/886448236856.jpg/300x300bb.jpg"],
+  ["Eye of the Tiger","Survivor",1982,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/fe/fa/9e/fefa9edd-c023-4d1c-1012-08bfb0ec69e6/mzaf_4651653238471209843.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/f9/02/8f/f9028f63-7a55-235e-f789-1e8946430fa2/614223201122.jpg/300x300bb.jpg"],
+  ["Africa","Toto",1982,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/bb/3d/07/bb3d07a3-b3af-2c99-5c9f-eb72796268c2/mzaf_11871467005041854011.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/69/ce/d2/69ced240-07a7-2a04-bbab-2afbacf30809/074643772822.jpg/300x300bb.jpg"],
+  ["Don't Stop Believin'","Journey",1981,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/b3/9f/9a/b39f9aff-5420-1499-ad96-4279228fdca4/mzaf_106745718629962303.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music/d7/62/fb/mzi.oyteszvq.jpg/300x300bb.jpg"],
+  ["All Night Long","Lionel Richie",1983,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/78/ed/f8/78edf8a9-108a-4e9a-de45-17ba98b62057/mzaf_9773064612387316364.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music112/v4/ab/53/ed/ab53ed58-4b6b-8cff-2168-8bd8489f29c2/15UMGIM15317.rgb.jpg/300x300bb.jpg"],
+  ["I Just Called to Say I Love You","Stevie Wonder",1984,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/1f/f5/37/1ff537ba-1447-d016-20a6-ed8cabd37df9/mzaf_9082748468453633254.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music128/v4/c3/dd/f8/c3ddf870-42a0-d21b-b503-a8e09a589875/00602537840809.rgb.jpg/300x300bb.jpg"],
+  ["Like a Prayer","Madonna",1989,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/9f/a7/12/9fa712d6-1783-d96e-366a-39255a1043d0/mzaf_13459590149591299421.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/33/55/5c/33555c2f-df24-dd08-b680-d92473948262/603497804955.jpg/300x300bb.jpg"],
+  ["Girl You Know It's True","Milli Vanilli",1988,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/89/90/85/899085d3-c3f5-3bd9-c4b3-181f7f420086/mzaf_5086370034154488076.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/7a/d4/c0/7ad4c0f2-1d14-ac17-15c8-560dd789e223/886444043403.jpg/300x300bb.jpg"],
+  ["Pump Up the Jam","Technotronic",1989,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/cd/24/04/cd2404d8-ec33-2d0b-6426-9f4037ddfe1c/mzaf_1717233101104902284.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/e7/44/13/e74413fd-065a-fb7a-e3b1-f0e273fc2e12/00602527036281.rgb.jpg/300x300bb.jpg"],
+  ["Ba-Ba-Banküberfall","Erste Allgemeine Verunsicherung",1985,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/14/a4/04/14a404d0-0f59-03f4-1ba5-6b7c79e5d0ac/mzaf_2885296798986142025.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/21/34/ed/2134ed2f-75fe-6dfe-84a0-d0e90066173a/00077774623056.jpg/300x300bb.jpg"],
   /* 1990er */
-  ["Smells Like Teen Spirit","Nirvana",1991],["Enter Sandman","Metallica",1991],
-  ["Losing My Religion","R.E.M.",1991],["Alive","Pearl Jam",1991],
-  ["Give It Away","Red Hot Chili Peppers",1991],["Killing in the Name","Rage Against the Machine",1992],
-  ["Nuthin' but a 'G' Thang","Dr. Dre",1992],["Juicy","The Notorious B.I.G.",1994],
-  ["Gangsta's Paradise","Coolio",1995],["Waterfalls","TLC",1995],
-  ["Fantasy","Mariah Carey",1995],["I Will Always Love You","Whitney Houston",1992],
-  ["My Heart Will Go On","Céline Dion",1997],["Wannabe","Spice Girls",1996],
-  ["Everybody (Backstreet's Back)","Backstreet Boys",1997],["...Baby One More Time","Britney Spears",1998],
-  ["Genie in a Bottle","Christina Aguilera",1999],["Livin' la Vida Loca","Ricky Martin",1999],
-  ["Mambo No. 5","Lou Bega",1999],["Believe","Cher",1998],
-  ["Ray of Light","Madonna",1998],["You Oughta Know","Alanis Morissette",1995],
-  ["Wonderwall","Oasis",1995],["Song 2","Blur",1997],
-  ["Creep","Radiohead",1992],["Bitter Sweet Symphony","The Verve",1997],
-  ["Angels","Robbie Williams",1997],["Fastlove","George Michael",1996],
-  ["Back for Good","Take That",1995],["No Matter What","Boyzone",1998],
-  ["Never Ever","All Saints",1997],["Say My Name","Destiny's Child",1999],
-  ["Smooth","Santana",1999],["All Star","Smash Mouth",1999],
-  ["Basket Case","Green Day",1994],["Pretty Fly (for a White Guy)","The Offspring",1998],
-  ["Du hast","Rammstein",1997],["Engel","Rammstein",1997],
-  ["Die da!?!","Die Fantastischen Vier",1992],["Jein","Fettes Brot",1996],
-  ["A-N-N-A","Freundeskreis",1997],["Sie sieht mich nicht","Xavier Naidoo",1999],
-  ["Abenteuerland","Pur",1995],["Alles nur geklaut","Die Prinzen",1993],
-  ["Mädchen","Lucilectric",1994],["Mr. Vain","Culture Beat",1993],
-  ["What Is Love","Haddaway",1993],["Rhythm Is a Dancer","Snap!",1992],
-  ["No Limit","2 Unlimited",1993],["It's My Life","Dr. Alban",1992],
-  ["Coco Jamboo","Mr. President",1996],["Verpiss' dich","Tic Tac Toe",1996],
-  ["Herz an Herz","Blümchen",1995],["Hyper Hyper","Scooter",1994],
-  ["Insomnia","Faithless",1995],["Firestarter","The Prodigy",1996],
-  ["Around the World","Daft Punk",1997],["Music Sounds Better with You","Stardust",1998],
-  ["My Name Is","Eminem",1999],["Scatman","Scatman John",1994],
-  ["Cotton Eye Joe","Rednex",1994],["Barbie Girl","Aqua",1997],
-  ["MMMBop","Hanson",1997],["Torn","Natalie Imbruglia",1997],
-  ["All I Wanna Do","Sheryl Crow",1994],["(Everything I Do) I Do It for You","Bryan Adams",1991],
-  ["Joyride","Roxette",1991],["Black or White","Michael Jackson",1991],
-  ["Enjoy the Silence","Depeche Mode",1990],["Nothing Compares 2 U","Sinéad O'Connor",1990],
-  ["Ice Ice Baby","Vanilla Ice",1990],["U Can't Touch This","MC Hammer",1990],
-  ["Verdammt, ich lieb' Dich","Matthias Reim",1990],["Du trägst keine Liebe in dir","Echt",1998],
+  ["Smells Like Teen Spirit","Nirvana",1991,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/65/49/4e/65494e02-b6d3-26d8-6b0c-9bd98dcf4d5d/mzaf_7665413316386155700.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/95/fd/b9/95fdb9b2-6d2b-92a6-97f2-51c1a6d77f1a/00602527874609.rgb.jpg/300x300bb.jpg"],
+  ["Enter Sandman","Metallica",1991,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/f9/5b/8d/f95b8d0b-6526-b5a3-b565-e9e07f9ce929/mzaf_1100904155230105156.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/d4/d2/e1/d4d2e187-0d4b-a32c-b7e8-913af8afba2b/21UMGIM48676.rgb.jpg/300x300bb.jpg"],
+  ["Losing My Religion","R.E.M.",1991,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/06/ee/70/06ee70ca-c0f6-783c-1935-e0be0f3228d4/mzaf_1437283987200939868.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/d4/9c/f6/d49cf63f-a412-5737-9392-1576c297b475/00888072396272.rgb.jpg/300x300bb.jpg"],
+  ["Alive","Pearl Jam",1991,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/37/7f/14/377f14d3-61d3-471f-d21b-2f11f49467cc/mzaf_6667861949058372764.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/e0/e1/7c/e0e17cf0-62e5-6312-f3df-2462960cc8f1/884977724745.jpg/300x300bb.jpg"],
+  ["Give It Away","Red Hot Chili Peppers",1991,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/ce/82/d1/ce82d1fc-7168-664d-050d-3877cddc05f8/mzaf_6727884598986083470.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/2b/2b/56/2b2b564c-e21e-bd40-a8cf-cb47dedcb7df/093624932147.jpg/300x300bb.jpg"],
+  ["Killing in the Name","Rage Against the Machine",1992],
+  ["Nuthin' but a 'G' Thang","Dr. Dre",1992,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/bc/97/72/bc9772df-87cb-3365-72ec-0e0f6749c609/mzaf_7750869326903744255.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/59/5c/49/595c49ca-20af-1a27-3716-fe1fe481c45e/617513535860_cover.jpg/300x300bb.jpg"],
+  ["Juicy","The Notorious B.I.G.",1994,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/dd/0f/47/dd0f4778-50bb-3e3f-dcea-5866600eba40/mzaf_15801848187432565404.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/f8/6a/3d/f86a3db0-d518-cd49-c0c9-25e767ae0a6d/075679456861.jpg/300x300bb.jpg"],
+  ["Gangsta's Paradise","Coolio",1995,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview125/v4/d9/7e/18/d97e18f7-0e80-7040-4042-4fa83d39eb0a/mzaf_403722279299412757.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music122/v4/4e/0b/3e/4e0b3e18-9663-2476-f6e2-9b4eb9f955f8/XELSJ17030.jpg/300x300bb.jpg"],
+  ["Waterfalls","TLC",1995,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/e9/81/4e/e9814ecd-7282-e0cf-6a19-70ea78117382/mzaf_10928185948311762507.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/14/a8/69/14a86912-841d-3cb8-cf55-0439b15c6cab/dj.mjduepez.jpg/300x300bb.jpg"],
+  ["Fantasy","Mariah Carey",1995,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/ae/25/a4/ae25a4a8-dae0-c339-19ad-a4b1a3481911/mzaf_18294055442106974648.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/01/c7/07/01c70785-7c45-a82b-7d9a-49f521e4d373/074646670026.jpg/300x300bb.jpg"],
+  ["I Will Always Love You","Whitney Houston",1992,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/03/d2/1a/03d21aca-c69e-09af-03ef-118004e68ab5/mzaf_17408932698913708736.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/82/f3/e9/82f3e968-8174-c5eb-7fc5-36384d050129/dj.mdauihuy.jpg/300x300bb.jpg"],
+  ["My Heart Will Go On","Céline Dion",1997,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/71/ae/ee/71aeeee4-d00d-e3a1-20dc-9c4d6d21a383/mzaf_16575662987330970143.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music/ac/91/80/mzi.ocgrgsev.jpg/300x300bb.jpg"],
+  ["Wannabe","Spice Girls",1996,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/db/cb/c6/dbcbc688-8277-b365-8deb-1da3c30da079/mzaf_7842872759474974048.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/e1/92/8f/e1928fcb-0204-ca19-597a-6edaf8e6ebc8/21UMGIM16233.rgb.jpg/300x300bb.jpg"],
+  ["Everybody (Backstreet's Back)","Backstreet Boys",1997,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/c0/00/48/c00048f4-f05c-c666-83b0-7513f995a79b/mzaf_8744552893122742411.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Features115/v4/ac/53/e6/ac53e697-0950-c70c-30eb-da54d8fad9f3/dj.zlkkztnc.jpg/300x300bb.jpg"],
+  ["...Baby One More Time","Britney Spears",1998,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/2a/ef/e5/2aefe5c7-e83b-07b1-227e-117347aa3006/mzaf_11333878250757508664.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/51/73/28/5173280b-9b5e-c5e4-d3f8-a2612d044543/888880423368.jpg/300x300bb.jpg"],
+  ["Genie in a Bottle","Christina Aguilera",1999,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/8b/be/a8/8bbea896-ba8d-81dc-5d84-4a065b329539/mzaf_16377361938703049659.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/a8/18/55/a81855fb-a3b2-1fae-483a-9eb79f593c07/886445675566.jpg/300x300bb.jpg"],
+  ["Livin' la Vida Loca","Ricky Martin",1999,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/08/a7/cb/08a7cb6d-0618-3c01-6b80-2b92aaca7406/mzaf_15654413058067067771.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/ab/3c/ed/ab3cedd0-03a6-0802-ec42-2f48c4eb118c/074646989128.jpg/300x300bb.jpg"],
+  ["Mambo No. 5","Lou Bega",1999,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/1b/f7/3d/1bf73db4-9a30-a795-a377-413473ca8ea4/mzaf_4527948080663267024.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/66/af/ab/66afab6e-c4fb-3f5e-19f0-b79bd4d4ea9d/886446819167.jpg/300x300bb.jpg"],
+  ["Believe","Cher",1998,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/9c/52/d8/9c52d83d-242e-abc4-68fc-273eeb8f0358/mzaf_10714034642820090237.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/bb/90/f3/bb90f392-b78d-f180-ba6b-f04d2d1e62fd/s05.kfnyrece.jpg/300x300bb.jpg"],
+  ["Ray of Light","Madonna",1998,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/cf/0f/e7/cf0fe78a-858f-cc56-9add-c8f5a5c2651d/mzaf_13940795924079920943.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/dd/2b/8d/dd2b8d84-e032-94d2-473a-3f8efd18fe36/dj.rwfgroxa.jpg/300x300bb.jpg"],
+  ["You Oughta Know","Alanis Morissette",1995,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview112/v4/52/bf/61/52bf612f-caff-8d59-3048-9570bae802d4/mzaf_8664107304319497625.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music112/v4/8e/8a/f3/8e8af30c-2301-844f-38d6-44f0642a8ca3/196589059369.jpg/300x300bb.jpg"],
+  ["Wonderwall","Oasis",1995,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/ea/e6/de/eae6de59-5000-da21-c882-f52fc2492428/mzaf_12629158787072767220.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music113/v4/ef/05/66/ef05663a-b741-caad-d177-0e632706dc1a/5051961036107.jpg/300x300bb.jpg"],
+  ["Song 2","Blur",1997,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/b3/db/3d/b3db3dd7-65ba-8a26-63fb-86dbfd87303e/mzaf_3062922712097077162.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/bc/02/2b/bc022bb9-c115-1e29-f818-56f0afb4f171/825646285143.jpg/300x300bb.jpg"],
+  ["Creep","Radiohead",1992,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/1f/18/e2/1f18e22b-264e-88f8-ee89-c196fa9abd7a/mzaf_14184372154331980897.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/28/7a/7c/287a7ca9-ed95-1a21-e3bb-4559a1a0ac0e/191404134351.png/300x300bb.jpg"],
+  ["Bitter Sweet Symphony","The Verve",1997,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/4a/9d/99/4a9d9976-5824-ba97-2f5d-9291cd53bd20/mzaf_1780484886833355916.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/df/64/90/df6490a7-2c11-411b-3b63-407148379b95/00724389437553.jpg/300x300bb.jpg"],
+  ["Angels","Robbie Williams",1997,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/90/41/bf/9041bf4d-21d7-be0b-f48d-1da261cdc9b7/mzaf_13449384614633248572.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/70/87/d6/7087d62d-f751-c9c3-5c5c-d3fe7caa307b/13UABIM56247.rgb.jpg/300x300bb.jpg"],
+  ["Fastlove","George Michael",1996,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/c4/c7/70/c4c77040-eafe-0cb1-8ffb-11afd9a25cb3/mzaf_5973202398980170868.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music112/v4/53/7f/a5/537fa592-7dbe-1966-afe9-d7097997b63d/884977869781.jpg/300x300bb.jpg"],
+  ["Back for Good","Take That",1995,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/d1/f0/a4/d1f0a415-bc65-bf43-e22b-94ff62def290/mzaf_16883089681912706882.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/41/9d/f1/419df1f3-5534-dab1-800d-b81c2a9b244f/mzi.hrubluwu.jpg/300x300bb.jpg"],
+  ["No Matter What","Boyzone",1998,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/f5/82/23/f582234e-eb30-ad50-3059-95441bc6bd00/mzaf_15922162720439347880.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/3d/95/f0/3d95f0d2-7bb0-bd37-df47-2db61abd0e01/00602567759379.rgb.jpg/300x300bb.jpg"],
+  ["Never Ever","All Saints",1997,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/b3/ab/22/b3ab22a2-e8a7-d074-323d-4c66882e34ab/mzaf_2617338651882156763.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Features115/v4/59/6a/43/596a43b5-0cf6-ee8d-e2d8-c7da1701417e/dj.pxkrzqxh.jpg/300x300bb.jpg"],
+  ["Say My Name","Destiny's Child",1999,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/04/b5/e9/04b5e9fa-35a0-73ea-e79f-2ceac7a19b88/mzaf_15538400809119445402.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/c9/29/74/c92974ce-2bdd-4b86-a261-01adc901bb65/mzi.cmambura.jpg/300x300bb.jpg"],
+  ["Smooth","Santana",1999,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/dd/3d/f3/dd3df37b-0dc5-fec9-87bf-d9940561da99/mzaf_4835884831211041004.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/88/c6/c1/88c6c1d0-2951-fc56-0006-89cf36d6b3bb/mzi.kavhkzgu.jpg/300x300bb.jpg"],
+  ["All Star","Smash Mouth",1999,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/7c/0f/7f/7c0f7ffd-caac-4ef6-9835-d602d6d828a0/mzaf_13409743909896222783.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/ef/3b/d9/ef3bd96c-8c5c-5f6f-5dd0-73cb8f1c84dc/06UMGIM28655.rgb.jpg/300x300bb.jpg"],
+  ["Basket Case","Green Day",1994,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/d3/2b/fe/d32bfe59-ce6f-2130-7445-589be60c4b17/mzaf_14529423277593289725.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/88/83/e7/8883e74b-1b7c-0725-09de-21e4e00d54b5/093624915713.jpg/300x300bb.jpg"],
+  ["Pretty Fly (for a White Guy)","The Offspring",1998,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/5c/14/1e/5c141ef7-db44-0414-1780-1e39b09353b0/mzaf_3190899908821849585.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/2a/ef/73/2aef7354-fdc5-dd5c-a382-aec64b7bdd43/16UMGIM75004.rgb.jpg/300x300bb.jpg"],
+  ["Du hast","Rammstein",1997,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/5a/75/08/5a7508ee-f167-37aa-3b1a-7c63db8cb450/mzaf_11938743806268466326.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/78/af/45/78af45f6-e4e6-5681-c1f6-a20e3949ab8c/18UMGIM31237.rgb.jpg/300x300bb.jpg"],
+  ["Engel","Rammstein",1997,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/ef/90/32/ef9032f6-2822-769f-18f5-5ab1b7b79314/mzaf_13617504238908021982.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/78/af/45/78af45f6-e4e6-5681-c1f6-a20e3949ab8c/18UMGIM31237.rgb.jpg/300x300bb.jpg"],
+  ["Die da!?!","Die Fantastischen Vier",1992,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/04/10/fc/0410fc90-e133-d1d8-1f1d-ad776fa609fa/mzaf_10456883752655777718.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music3/v4/9c/d9/1c/9cd91c7c-76c5-8ad5-6e62-1207b5abe52d/886444953948.jpg/300x300bb.jpg"],
+  ["Jein","Fettes Brot",1996,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/8a/a3/7a/8aa37a84-36e8-8dcd-0b5c-e2532d8b2cf2/mzaf_3867408908518139439.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/80/fa/b4/80fab454-5fcc-4a00-f816-eec5c4e5daa0/4018939307264_3000.jpg/300x300bb.jpg"],
+  ["A-N-N-A","Freundeskreis",1997,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/81/3f/26/813f26f7-6ea5-9dbf-9542-65bd4e6bcbd7/mzaf_2414037393220580038.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music/44/a7/26/mzi.zechhtua.jpg/300x300bb.jpg"],
+  ["Sie sieht mich nicht","Xavier Naidoo",1999,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/8a/08/57/8a08573a-e35e-6660-8019-bed16f7eb16c/mzaf_2033453772466115117.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/f2/69/6d/f2696db5-4b63-948d-8f6e-d93bd1f76981/4065328119373.png/300x300bb.jpg"],
+  ["Abenteuerland","Pur",1995,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/6f/a5/24/6fa52445-7f00-f69b-0b8d-131d80aed43e/mzaf_3542141461433574037.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music114/v4/48/c2/cd/48c2cd35-1679-7dac-3833-6fce35f52eac/00602547348531.rgb.jpg/300x300bb.jpg"],
+  ["Alles nur geklaut","Die Prinzen",1993,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/43/7d/f9/437df944-6575-46a1-e22d-4cf30055a2b8/mzaf_5294152677208298992.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/3b/13/92/3b1392a5-df08-c2a6-d233-a6be69b97e99/0888880764560.jpg/300x300bb.jpg"],
+  ["Mädchen","Lucilectric",1994,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview125/v4/bf/f0/30/bff03002-296e-c125-5223-07a6f16f31e9/mzaf_14569583661299344788.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music/9e/7e/c9/mzi.arpfkowk.jpg/300x300bb.jpg"],
+  ["Mr. Vain","Culture Beat",1993,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/a9/45/66/a9456645-8db6-81d1-4eb3-bbd68018d258/mzaf_16304234407853947250.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/e0/1d/08/e01d0889-6a71-6ee3-2d73-93ad352b1621/mzi.ytgznrel.jpg/300x300bb.jpg"],
+  ["What Is Love","Haddaway",1993,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/f6/10/49/f6104990-44e1-9d15-7ea7-f4be56a64fc6/mzaf_3412787446711688495.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/ec/87/2a/ec872adf-3723-ccf6-22eb-9942ece974fb/4250282801116.jpg/300x300bb.jpg"],
+  ["Rhythm Is a Dancer","Snap!",1992,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/73/e2/71/73e271ad-fcb7-9916-e908-2fb603ac5fd6/mzaf_10512374362151303524.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/b8/65/41/b865413a-d80a-96af-f042-a82e4aa36ac1/4050538293401.jpg/300x300bb.jpg"],
+  ["No Limit","2 Unlimited",1993,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/90/f7/5f/90f75f7b-1c8d-3b7f-b538-a9c3245a7398/mzaf_18045952777873120519.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/4f/6e/ee/4f6eeea0-e2c6-2222-64f6-59225c244676/5411585010127.png/300x300bb.jpg"],
+  ["It's My Life","Dr. Alban",1992,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/d9/08/ae/d908ae45-48da-63bf-fb7a-bb40bf4a1431/mzaf_5161144510062082665.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/ba/4e/95/ba4e9574-00dd-c45e-6266-6ced2615c32d/0859381174134.jpg/300x300bb.jpg"],
+  ["Coco Jamboo","Mr. President",1996,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/dc/86/c2/dc86c27d-d443-496e-ffaf-46f404629bb7/mzaf_15954021370168380630.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/c9/aa/af/c9aaaf9a-c6aa-78d7-4e92-caee3b460503/5026854711720.jpg/300x300bb.jpg"],
+  ["Verpiss' dich","Tic Tac Toe",1996],
+  ["Herz an Herz","Blümchen",1995,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/eb/b5/55/ebb55560-1ec8-a9b8-a0de-db9988ef8960/mzaf_10980596818460896479.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/44/21/c3/4421c3e9-f68d-0041-a62d-fc02180ee4ac/mzi.pntqhjkb.jpg/300x300bb.jpg"],
+  ["Hyper Hyper","Scooter",1994,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/14/2a/9b/142a9b47-aced-f413-6fbd-af271fb28aae/mzaf_17212470071746748124.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/9b/b7/72/9bb77286-afe8-688f-0255-1072bd255aa1/22UM1IM39581.rgb.jpg/300x300bb.jpg"],
+  ["Insomnia","Faithless",1995,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/f2/90/08/f2900882-dcb3-4ca7-e061-e269171a2129/mzaf_6816172395392303265.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/e7/d6/2d/e7d62d5f-190c-e644-c628-117e14e6db5a/888880789198.jpg/300x300bb.jpg"],
+  ["Firestarter","The Prodigy",1996,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/69/9f/29/699f2903-6ea1-6747-88a1-25c1d9aa88ed/mzaf_867960349925757961.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/09/51/83/095183d9-11b8-3660-b05e-75b433badfad/634904219062.png/300x300bb.jpg"],
+  ["Around the World","Daft Punk",1997,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/4c/a5/d7/4ca5d77c-d5d9-efeb-9838-600f5b60bde8/mzaf_7271503176898847087.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Features115/v4/34/8d/c7/348dc71c-d75e-9baf-671a-994e9e74b018/dj.pimdxdmf.jpg/300x300bb.jpg"],
+  ["Music Sounds Better with You","Stardust",1998],
+  ["My Name Is","Eminem",1999,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/2b/9c/7a/2b9c7afe-e995-98dc-d6ed-a58c2ff00e55/mzaf_10156670260921994139.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/27/79/d5/2779d529-ff10-c15d-1c50-08cd46dd1237/06UMGIM17625.rgb.jpg/300x300bb.jpg"],
+  ["Scatman","Scatman John",1994,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/d4/ab/c4/d4abc442-73f1-bf69-e3b0-348781b5a763/mzaf_10386820774794193.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music112/v4/98/21/7d/98217d06-8681-cede-5e54-4f23856f1707/cover.jpg/300x300bb.jpg"],
+  ["Cotton Eye Joe","Rednex",1994,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/30/a2/69/30a26969-0269-2aa1-94a5-b1d83f0bc01e/mzaf_4987706653241660299.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/98/b2/f0/98b2f0fa-2964-3e8a-ffc2-bddff8fa8a42/38518.jpg/300x300bb.jpg"],
+  ["Barbie Girl","Aqua",1997,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/3d/b7/7d/3db77df0-d9a3-b60e-0714-41fd79b9ebff/mzaf_3692738463507322199.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music114/v4/77/57/ba/7757ba77-0163-a195-950b-95786aa7a90e/17UMGIM98492.rgb.jpg/300x300bb.jpg"],
+  ["MMMBop","Hanson",1997,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/8c/6d/db/8c6ddba0-e5ba-977e-5258-1512a1fbb1cd/mzaf_7353445484288718038.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music112/v4/2d/00/8c/2d008c91-a13d-c60a-9ed1-ed715c583f7c/06UMGIM20991.rgb.jpg/300x300bb.jpg"],
+  ["Torn","Natalie Imbruglia",1997,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/d1/d9/8a/d1d98aa8-d0eb-7a0f-7001-1187546a81c7/mzaf_4915357640467172813.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/d7/07/2a/d7072adb-9fa1-2cbd-22bf-90dcfbb7280f/mzi.ppulaifw.jpg/300x300bb.jpg"],
+  ["All I Wanna Do","Sheryl Crow",1994,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/d3/a2/77/d3a27743-b22f-0266-4b92-8fef1e39e287/mzaf_10788806352204213268.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music112/v4/0e/a4/82/0ea482f2-b27c-33b2-dbf1-5102008ef04e/06UMGIM00639.rgb.jpg/300x300bb.jpg"],
+  ["(Everything I Do) I Do It for You","Bryan Adams",1991,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/d0/c9/f6/d0c9f679-5af6-a0d3-ea72-ca97144aec33/mzaf_3810195087857353563.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music112/v4/a1/e2/48/a1e248b2-fa77-1537-3702-642ba4fa3d48/06UMGIM43948.rgb.jpg/300x300bb.jpg"],
+  ["Joyride","Roxette",1991,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/a2/5a/b9/a25ab924-8a0e-17c4-d0b2-ac66debbef9a/mzaf_3999940781658425840.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/9f/3e/b1/9f3eb11b-c8b3-1338-0fb7-08d8a15cf6c1/190296398148.jpg/300x300bb.jpg"],
+  ["Black or White","Michael Jackson",1991,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/be/b7/30/beb73035-49c4-1261-8f52-d0462662e2d5/mzaf_15701038625444219196.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Features125/v4/2a/82/a5/2a82a59b-6e79-7c39-761a-c1d3b82e93cb/dj.dzbxcmnk.jpg/300x300bb.jpg"],
+  ["Enjoy the Silence","Depeche Mode",1990,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/b3/55/3b/b3553bd2-3e14-81ec-a0d8-faaed9cb7b61/mzaf_8487979419264567469.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/fa/aa/ea/faaaead6-7626-dd2d-11e0-85d3895bbfb2/5099960662750.jpg/300x300bb.jpg"],
+  ["Nothing Compares 2 U","Sinéad O'Connor",1990,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/1f/ea/d0/1fead06e-6edf-4415-61a9-f1a2cd7bd4aa/mzaf_8555394426401719010.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/fa/19/3f/fa193fc7-f9cf-c84e-c7ef-77b2fceb3a3e/5054526647565.png/300x300bb.jpg"],
+  ["Ice Ice Baby","Vanilla Ice",1990,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/2d/e2/7c/2de27ce7-0673-f8e0-30e7-c79084ea5a11/mzaf_9504996243608700414.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/a1/6f/fb/a16ffb26-747f-5509-1233-2e472c293a89/13UABIM50850.rgb.jpg/300x300bb.jpg"],
+  ["U Can't Touch This","MC Hammer",1990,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/84/f9/c5/84f9c5ee-0805-6a0c-3fca-23f176f7cda2/mzaf_4185008744916208606.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music122/v4/0c/a5/7c/0ca57c94-601d-f973-eb79-3941573aac7c/13UABIM74018.rgb.jpg/300x300bb.jpg"],
+  ["Verdammt, ich lieb' Dich","Matthias Reim",1990,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview125/v4/79/b4/02/79b4025d-7819-439a-5c39-e3e0419ce93b/mzaf_8664463873127552173.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/b5/2a/b0/b52ab0b9-411d-3d05-43a7-91c1a76e264d/13UABIM51639.rgb.jpg/300x300bb.jpg"],
+  ["Du trägst keine Liebe in dir","Echt",1998,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/0e/f6/26/0ef6268c-0644-79fb-594e-82cab0c843df/mzaf_14069090822804846133.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/e1/6d/d0/e16dd04a-0bee-c3c6-8d7a-97e59a990df8/00731458947929.rgb.jpg/300x300bb.jpg"],
   /* 2000er */
-  ["Lose Yourself","Eminem",2002],["Hey Ya!","Outkast",2003],
-  ["Crazy in Love","Beyoncé",2003],["Yeah!","Usher",2004],
-  ["Fallin'","Alicia Keys",2001],["Hot in Herre","Nelly",2002],
-  ["Whenever, Wherever","Shakira",2001],["Hips Don't Lie","Shakira",2006],
-  ["Hung Up","Madonna",2005],["Can't Get You Out of My Head","Kylie Minogue",2001],
-  ["One More Time","Daft Punk",2000],["Clint Eastwood","Gorillaz",2001],
-  ["Seven Nation Army","The White Stripes",2003],["Take Me Out","Franz Ferdinand",2004],
-  ["I Bet You Look Good on the Dancefloor","Arctic Monkeys",2005],["Yellow","Coldplay",2000],
-  ["Viva la Vida","Coldplay",2008],["Rehab","Amy Winehouse",2006],
-  ["Umbrella","Rihanna",2007],["Poker Face","Lady Gaga",2008],
-  ["Bad Romance","Lady Gaga",2009],["I Gotta Feeling","The Black Eyed Peas",2009],
-  ["Sex on Fire","Kings of Leon",2008],["Chop Suey!","System of a Down",2001],
-  ["Bring Me to Life","Evanescence",2003],["Boulevard of Broken Dreams","Green Day",2004],
-  ["Welcome to the Black Parade","My Chemical Romance",2006],["Sugar, We're Goin Down","Fall Out Boy",2005],
-  ["Since U Been Gone","Kelly Clarkson",2004],["Hollaback Girl","Gwen Stefani",2005],
-  ["Bleeding Love","Leona Lewis",2007],["Mercy","Duffy",2008],
-  ["American Boy","Estelle",2008],["Grace Kelly","Mika",2007],
-  ["Smile","Lily Allen",2006],["Denkmal","Wir sind Helden",2003],
-  ["Aurélie","Wir sind Helden",2003],["Perfekte Welle","Juli",2004],
-  ["Symphonie","Silbermond",2004],["Das Beste","Silbermond",2006],
-  ["Vom selben Stern","Ich + Ich",2007],["'54, '74, '90, 2006","Sportfreunde Stiller",2006],
-  ["Unrockbar","Die Ärzte",2003],["Ding","Seeed",2005],
-  ["Alles neu","Peter Fox",2008],["Klar","Jan Delay",2006],
-  ["Mein Block","Sido",2004],["Hamma!","Culcha Candela",2007],
-  ["Shame","Monrose",2006],["Daylight in Your Eyes","No Angels",2001],
-  ["Durch den Monsun","Tokio Hotel",2005],["Sonne","Rammstein",2001],
-  ["Amerika","Rammstein",2004],["Augen auf!","Oomph!",2004],
-  ["Dieser Weg","Xavier Naidoo",2005],["Mensch","Herbert Grönemeyer",2002],
-  ["Für dich","Yvonne Catterfeld",2003],["From Sarah with Love","Sarah Connor",2001],
-  ["Wadde hadde dudde da?","Stefan Raab",2000],["Lady (Hear Me Tonight)","Modjo",2000],
+  ["Lose Yourself","Eminem",2002,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/13/5a/61/135a6154-8ca2-0523-1fa2-f4ac0ea9e1e7/mzaf_13242749689945681184.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/08/23/fc/0823fcd9-cb44-695b-32bf-b3bf51d9f800/00606949351229.rgb.jpg/300x300bb.jpg"],
+  ["Hey Ya!","Outkast",2003,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/7b/90/59/7b9059ba-a8f2-2540-5bbb-d63a178bd8ce/mzaf_1797078659976130902.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/71/ae/6a/71ae6a46-99a6-e9d8-d7f3-41c0f2df45c4/196872579123.jpg/300x300bb.jpg"],
+  ["Crazy in Love","Beyoncé",2003,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/89/08/f7/8908f7f9-4910-22a8-a324-418ea5207f2f/mzaf_12806910320643098277.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music/ff/5a/76/mzi.priazvgs.jpg/300x300bb.jpg"],
+  ["Yeah!","Usher",2004,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/94/52/3c/94523c88-f5f9-16f4-dbd7-f284ca168048/mzaf_7184891920196479048.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/02/c6/e1/02c6e1cd-8d57-97b4-6ef1-77d2be004509/mzi.sjrqsmrq.jpg/300x300bb.jpg"],
+  ["Fallin'","Alicia Keys",2001,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/39/22/91/392291b5-39f1-8189-3a9b-924361e70776/mzaf_5017281125172140671.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/bb/4d/55/bb4d552c-04d8-29ba-1b41-6ff8bcd199a5/808132000222.jpg/300x300bb.jpg"],
+  ["Hot in Herre","Nelly",2002,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/e0/1f/f3/e01ff398-5b46-58d8-eced-e4bf715dca33/mzaf_552008469913377827.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/37/35/62/373562e8-ab69-254b-bbf2-f1cb9aca66fe/06UMGIM16889.rgb.jpg/300x300bb.jpg"],
+  ["Whenever, Wherever","Shakira",2001,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/56/8b/a5/568ba575-4b67-00fc-aaee-53488d49547d/mzaf_13992039227019046827.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/36/58/5c/36585ce9-04a2-60f6-0d28-8578fcec8cce/886449563913.jpg/300x300bb.jpg"],
+  ["Hips Don't Lie","Shakira",2006,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/ac/c7/61/acc7619f-c1e3-e0a5-df9b-0329a35af062/mzaf_13106936727189536738.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/0d/b5/8a/0db58a8b-7b17-dd53-3464-116a415d0f49/196872648836.jpg/300x300bb.jpg"],
+  ["Hung Up","Madonna",2005,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/65/45/c3/6545c319-f578-6e0a-ab1d-f7ea3089f297/mzaf_15842461037347473100.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/24/5a/e8/245ae865-c767-310b-c8ee-6b3a05e43fd4/dj.hgvybcjz.jpg/300x300bb.jpg"],
+  ["Can't Get You Out of My Head","Kylie Minogue",2001,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/eb/e6/dc/ebe6dca0-3346-563c-c009-4819fc82a2f5/mzaf_12282312652556925434.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/c6/59/21/c65921f4-3369-ccbe-c439-26fd70075db4/724354336850.jpg/300x300bb.jpg"],
+  ["One More Time","Daft Punk",2000,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/5d/93/d8/5d93d83f-ad1e-da4d-1d79-9937bdff24ec/mzaf_14396932211949300852.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/fd/4a/77/fd4a77db-0ebc-d043-41a2-f32fa1bb0fb4/dj.qrikkdwj.jpg/300x300bb.jpg"],
+  ["Clint Eastwood","Gorillaz",2001,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/da/4c/0a/da4c0a95-59bd-adec-3b05-74e411d5d57b/mzaf_11898479491904626644.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music3/v4/ca/55/e6/ca55e6b7-d8b3-a2ce-8009-e5232a30fb3f/825646177608.jpg/300x300bb.jpg"],
+  ["Seven Nation Army","The White Stripes",2003,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/fe/2d/58/fe2d587f-6344-3fb3-43f7-d318a6253dcc/mzaf_16825320951570507954.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music114/v4/07/25/09/0725098a-09f4-f240-e551-94384a590371/886448799009.jpg/300x300bb.jpg"],
+  ["Take Me Out","Franz Ferdinand",2004,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/be/e8/b9/bee8b9cc-c37f-ea31-1372-5a77d974200c/mzaf_9120925538604726257.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music112/v4/83/c6/54/83c6541f-3b90-b46a-b46a-17bf8fd9af16/5034202113645.png/300x300bb.jpg"],
+  ["I Bet You Look Good on the Dancefloor","Arctic Monkeys",2005,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/fe/1e/04/fe1e0418-bb71-7d68-d54b-1cb7a65eb89b/mzaf_17247549451194532748.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Features125/v4/cf/9b/96/cf9b9637-f619-eceb-5382-e9b4d44e74fb/dj.npwkgmai.jpg/300x300bb.jpg"],
+  ["Yellow","Coldplay",2000,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/66/f3/1a/66f31a76-a6ed-cb4c-f353-23310a7ae9a8/mzaf_10593596652344378873.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/f5/93/8c/f5938c49-964c-31d1-4b33-78b634f71fb7/190295978075.jpg/300x300bb.jpg"],
+  ["Viva la Vida","Coldplay",2008,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/a3/30/8e/a3308eed-d8b7-e0b3-f09d-5e1b0f4d660a/mzaf_8517946447501075134.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/52/aa/85/52aa851f-15b7-6322-f91f-df84b15b7b19/190295978044.jpg/300x300bb.jpg"],
+  ["Rehab","Amy Winehouse",2006,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/d4/6e/c3/d46ec306-7dae-3f52-02c9-86b7c84a8f33/mzaf_9679547428483928372.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music112/v4/cf/3f/09/cf3f0994-980d-d8ed-088d-ae89af256b73/15UMGIM24224.rgb.jpg/300x300bb.jpg"],
+  ["Umbrella","Rihanna",2007,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/7b/45/22/7b452241-882c-409b-3a9b-23306b14286a/mzaf_8588243939716013218.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/2b/c0/81/2bc081c8-25f0-ba43-d451-587a54613778/16UMGIM59202.rgb.jpg/300x300bb.jpg"],
+  ["Poker Face","Lady Gaga",2008,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/7d/36/6c/7d366cf0-45d2-6932-d91f-2c708b47e015/mzaf_10156383435080619591.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music112/v4/23/e6/0c/23e60cf8-1023-b3e2-0620-7bf3fcebcd0f/10UMGIM09073.rgb.jpg/300x300bb.jpg"],
+  ["Bad Romance","Lady Gaga",2009,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/cc/76/16/cc7616a3-6871-35a7-d6aa-18c4d370a9da/mzaf_12054412432986820041.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music122/v4/e9/1a/4e/e91a4eb9-31e7-89fb-3aad-e8172e534bb6/09UMGIM42295.rgb.jpg/300x300bb.jpg"],
+  ["I Gotta Feeling","The Black Eyed Peas",2009,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/2a/00/e6/2a00e681-3390-f4fa-54c5-212859212f49/mzaf_14754088533424403872.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/41/b9/6c/41b96c5e-b03c-0b5d-1ad2-599f4eb50fec/09UMGIM13834.rgb.jpg/300x300bb.jpg"],
+  ["Sex on Fire","Kings of Leon",2008,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/9f/e7/52/9fe75225-7a58-47d3-d570-22ae95bb160d/mzaf_1409968636503833590.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Features125/v4/74/25/4c/74254c8b-e03d-44e8-304d-4cde508b8cfb/dj.swemfdrr.jpg/300x300bb.jpg"],
+  ["Chop Suey!","System of a Down",2001,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/99/1f/74/991f74a5-0f17-bf20-7c10-7150ccb452de/mzaf_6639234409564144843.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/82/51/52/825152b4-9423-b23b-c036-cc67ead732d4/888888046775.jpg/300x300bb.jpg"],
+  ["Bring Me to Life","Evanescence",2003,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/dd/fe/35/ddfe35a4-491e-cf31-658c-d0a146402b29/mzaf_1325478918326867414.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/52/49/1a/52491ac9-cef8-4a6a-1a16-a1c01ad44abc/14CMGIM00930.rgb.jpg/300x300bb.jpg"],
+  ["Boulevard of Broken Dreams","Green Day",2004],
+  ["Welcome to the Black Parade","My Chemical Romance",2006,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/43/b7/31/43b7319f-a7d5-bf19-e84e-104dd8b1fff2/mzaf_13858174737944209864.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/56/99/8a/56998a1c-efe7-fdf0-2b1d-e2da88d8df52/093624917724.jpg/300x300bb.jpg"],
+  ["Sugar, We're Goin Down","Fall Out Boy",2005,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/43/37/be/4337be11-1013-d9ac-c9d0-d2c0bdbfb2e9/mzaf_6612085569817974027.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/ea/ff/60/eaff603f-d108-2815-3dce-db39b990635f/06UMGIM11830.rgb.jpg/300x300bb.jpg"],
+  ["Since U Been Gone","Kelly Clarkson",2004,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/8d/e7/24/8de72427-cabf-27c4-563f-5be2e83da122/mzaf_8282882240981789361.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/e3/7e/c5/e37ec5d7-725b-695c-333c-ee0deb5adcc6/dj.mveioodu.jpg/300x300bb.jpg"],
+  ["Hollaback Girl","Gwen Stefani",2005,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/aa/ab/dd/aaabdd89-7ca3-e6fe-86d1-e00b054d9332/mzaf_6128231353075845529.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/54/72/05/5472050c-5ec7-8cc5-787d-43f0d7f916d2/19UM1IM10385.rgb.jpg/300x300bb.jpg"],
+  ["Bleeding Love","Leona Lewis",2007,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/6d/70/84/6d708429-b424-1d14-1e49-8e6b18b7e9ac/mzaf_3129864113250483933.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music114/v4/b6/fd/99/b6fd99c2-05af-c5a7-da91-d1b5a25cfbfc/mzi.baehlcwm.jpg/300x300bb.jpg"],
+  ["Mercy","Duffy",2008,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/35/c8/30/35c830b3-a50c-5366-c005-58b0186e359e/mzaf_1432507825679951135.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music128/v4/99/21/65/992165be-23c3-a98d-ed30-a9f9b1f1cfb0/00602517640153.rgb.jpg/300x300bb.jpg"],
+  ["American Boy","Estelle",2008,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/1d/44/96/1d4496b0-fc2c-6dbc-fd23-10377810f2ea/mzaf_16844053192601699014.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music114/v4/c4/b1/5c/c4b15cdd-8eb5-3629-08db-4ce3effec5de/cover.jpg/300x300bb.jpg"],
+  ["Grace Kelly","Mika",2007,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/aa/7d/94/aa7d9451-d61f-bef7-c375-20466e21c016/mzaf_2266696836680345182.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/e2/f0/c5/e2f0c5ea-5ce9-7e52-8abd-fe17e5ed61c6/07UMGIM00357.rgb.jpg/300x300bb.jpg"],
+  ["Smile","Lily Allen",2006,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/7c/34/87/7c34872d-b959-0b40-1d1b-ccfb9c1096ef/mzaf_16844948804842502900.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/c5/39/03/c53903fe-dda3-40b5-8c1e-c280840f55e8/dj.fejpibeg.jpg/300x300bb.jpg"],
+  ["Denkmal","Wir sind Helden",2003,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/69/e4/92/69e492ad-1ca1-f103-140e-8b3afaf9f028/mzaf_15095749718268062153.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/53/aa/57/53aa57d8-51e9-afed-fb44-83cb2f9dd648/14ULAIM00619.rgb.jpg/300x300bb.jpg"],
+  ["Aurélie","Wir sind Helden",2003,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/02/3a/ac/023aac8e-cb87-3104-2e1b-0e69ac17fafa/mzaf_13744704711382825495.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/53/aa/57/53aa57d8-51e9-afed-fb44-83cb2f9dd648/14ULAIM00619.rgb.jpg/300x300bb.jpg"],
+  ["Perfekte Welle","Juli",2004,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/68/c3/f6/68c3f668-f2c8-41b7-e97d-cfcaf9c1210f/mzaf_14177490156101894364.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/f2/32/33/f232339d-7837-0929-ff6d-cf616018c3d0/00602547863416.rgb.jpg/300x300bb.jpg"],
+  ["Symphonie","Silbermond",2004,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/d9/59/ad/d959ad82-33be-bd57-dd0f-f28813c7fefc/mzaf_8011789993432230967.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music114/v4/d2/80/a5/d280a558-da8f-66a2-d88c-4860a6d79f1e/886445518443.jpg/300x300bb.jpg"],
+  ["Das Beste","Silbermond",2006,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/b1/24/c7/b124c7ef-837d-cfb1-6cd9-afb61ea03a17/mzaf_691353218883590972.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music18/v4/56/06/6c/56066cb7-751d-dcc8-9854-863bf34ca9bb/886445518474.jpg/300x300bb.jpg"],
+  ["Vom selben Stern","Ich + Ich",2007,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/27/dc/f5/27dcf5c3-a235-5681-3337-940688185468/mzaf_1006676206739409196.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/36/0f/7c/360f7c31-cce4-284a-d5d0-db5f8c6ab751/cover.jpg/300x300bb.jpg"],
+  ["'54, '74, '90, 2006","Sportfreunde Stiller",2006,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/8c/b1/78/8cb17850-9c09-aa69-181f-19b66b2bd12f/mzaf_15069831897737909914.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music122/v4/ff/e0/6f/ffe06fda-25a4-e30b-cb93-a660066d8b55/22UMGIM44048.rgb.jpg/300x300bb.jpg"],
+  ["Unrockbar","Die Ärzte",2003,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/c8/ce/8e/c8ce8eaf-5f43-6ab5-b7e6-c8a8f4115947/mzaf_6618322069228493228.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/1c/a7/a2/1ca7a29c-2914-658b-be64-07710ca881d1/4260176214748_3000.jpg/300x300bb.jpg"],
+  ["Ding","Seeed",2005,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/96/58/fc/9658fcf2-f05f-1ca0-35bf-137452acfa41/mzaf_11359514976492203404.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/b3/ee/84/b3ee8466-725b-0c24-5230-73eaea9fd3d2/0643443589161.jpg/300x300bb.jpg"],
+  ["Alles neu","Peter Fox",2008,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/25/3e/0b/253e0bd2-403f-2d77-772b-d57293284597/mzaf_9531020977280373361.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music114/v4/4f/82/e7/4f82e7ee-ff79-398d-41ed-ee554a7042ec/mzi.lwjwjhhq.jpg/300x300bb.jpg"],
+  ["Klar","Jan Delay",2006,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/c2/f9/92/c2f99216-4a4b-cdea-8e07-be2dbd465fc1/mzaf_15312518957132231593.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/04/f9/b2/04f9b2ff-7bb1-3fc6-97db-6c8376c1f963/06UMGIM39990.rgb.jpg/300x300bb.jpg"],
+  ["Mein Block","Sido",2004,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/77/c8/0f/77c80fc2-b6c6-879f-a02b-eb768b61d005/mzaf_14587407991512866585.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/34/42/a6/3442a679-3139-b685-f52e-21cb22e10c68/0859381171058.jpg/300x300bb.jpg"],
+  ["Hamma!","Culcha Candela",2007,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/19/6b/26/196b26d2-8433-1454-1f06-62a0e187933e/mzaf_12018651406231207774.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/af/96/97/af9697f2-59ba-f515-97d1-14570f29fd3f/886448602910.jpg/300x300bb.jpg"],
+  ["Shame","Monrose",2006,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview126/v4/4d/e6/93/4de69385-400b-c076-7851-02a56bc856e8/mzaf_3810817795550695726.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music114/v4/6e/75/48/6e754886-5379-9bd0-fa5e-ccb6559f92fd/0075596551762.jpg/300x300bb.jpg"],
+  ["Daylight in Your Eyes","No Angels",2001,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview115/v4/c6/e6/cc/c6e6ccd7-43b4-e008-c5fc-251041a4ee95/mzaf_12799424820690374755.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/9c/73/60/9c7360de-f4a0-d8ea-a513-580e595329a8/4050538674354.jpg/300x300bb.jpg"],
+  ["Durch den Monsun","Tokio Hotel",2005,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/42/5a/a4/425aa4a6-e03a-83b3-f5b0-bd3c4d1572ed/mzaf_2342930598218989287.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music128/v4/ee/34/ff/ee34ff93-51f8-e4a9-8957-09adb196e4ca/00602527579733.rgb.jpg/300x300bb.jpg"],
+  ["Sonne","Rammstein",2001,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/5a/74/79/5a7479f4-54f7-62e8-6500-51fd2bc41a1f/mzaf_5614602769858578012.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/40/6e/36/406e367d-1f0c-850a-36d0-bc15c219ac97/00602527864426.rgb.jpg/300x300bb.jpg"],
+  ["Amerika","Rammstein",2004,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/45/83/e0/4583e059-e591-d50f-c4d9-598ed0368a7b/mzaf_3696740566832884534.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/40/6e/36/406e367d-1f0c-850a-36d0-bc15c219ac97/00602527864426.rgb.jpg/300x300bb.jpg"],
+  ["Augen auf!","Oomph!",2004,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/0f/55/e9/0f55e937-ea47-f6b3-4587-7a2eb49f43a0/mzaf_14713676908307191018.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/22/fe/92/22fe9294-37c8-0465-bedb-ea1fc46f5085/mzi.xvktygwb.jpg/300x300bb.jpg"],
+  ["Dieser Weg","Xavier Naidoo",2005,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/dd/69/a6/dd69a684-34e7-54cc-3d9f-b224e486182a/mzaf_11713383099693158259.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/ed/68/c7/ed68c77a-7659-3d0c-dd8f-35565370c111/886447712511.png/300x300bb.jpg"],
+  ["Mensch","Herbert Grönemeyer",2002,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/38/a8/94/38a8944a-378b-bf58-71c3-4831e7ef33e4/mzaf_5613227004714877586.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music7/v4/e9/40/dd/e940dde3-9eb3-a438-1b07-9c1ea094d5eb/05099995601151.jpg/300x300bb.jpg"],
+  ["Für dich","Yvonne Catterfeld",2003,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview115/v4/48/36/ca/4836ca36-f9fb-a481-d0ba-99f96698a1c5/mzaf_12784458473342123992.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music118/v4/90/aa/cc/90aacced-d68e-b30c-172e-4b2f774f586c/888880532749.jpg/300x300bb.jpg"],
+  ["From Sarah with Love","Sarah Connor",2001,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/8a/d3/a6/8ad3a646-da41-fa49-df7b-83a25f4800ea/mzaf_528929775155123814.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/b6/8e/36/b68e364a-475d-ca3b-bd66-855d3b59d2a2/07UMGIM03063.rgb.jpg/300x300bb.jpg"],
+  ["Wadde hadde dudde da?","Stefan Raab",2000,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/3c/94/5e/3c945ef1-45e7-850d-c5d5-d1b54d2a3fd7/mzaf_16879470193527223674.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/18/5b/ae/185baea6-9407-8055-539c-919667a86246/26UMGIM84168.rgb.jpg/300x300bb.jpg"],
+  ["Lady (Hear Me Tonight)","Modjo",2000,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/39/a0/2a/39a02a04-7e77-c309-9128-02e61098a7b7/mzaf_7220909039799435982.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/f5/25/2b/f5252b6e-0659-890b-7e9d-0e691944b95b/cover.jpg/300x300bb.jpg"],
   /* 2010er */
-  ["Rolling in the Deep","Adele",2010],["Someone Like You","Adele",2011],
-  ["Hello","Adele",2015],["Shape of You","Ed Sheeran",2017],
-  ["Thinking Out Loud","Ed Sheeran",2014],["Uptown Funk","Mark Ronson",2014],
-  ["Just the Way You Are","Bruno Mars",2010],["Happy","Pharrell Williams",2013],
-  ["Get Lucky","Daft Punk",2013],["Wake Me Up","Avicii",2013],
-  ["Summer","Calvin Harris",2014],["Titanium","David Guetta",2011],
-  ["Don't You Worry Child","Swedish House Mafia",2012],["Royals","Lorde",2013],
-  ["Radioactive","Imagine Dragons",2012],["Counting Stars","OneRepublic",2013],
-  ["Let Her Go","Passenger",2012],["All of Me","John Legend",2013],
-  ["Stay with Me","Sam Smith",2014],["Take Me to Church","Hozier",2013],
-  ["Budapest","George Ezra",2014],["Riptide","Vance Joy",2013],
-  ["Stolen Dance","Milky Chance",2013],["Prayer in C","Robin Schulz",2014],
-  ["Faded","Alan Walker",2015],["Closer","The Chainsmokers",2016],
-  ["Sorry","Justin Bieber",2015],["One Dance","Drake",2016],
-  ["Shake It Off","Taylor Swift",2014],["Blank Space","Taylor Swift",2014],
-  ["Roar","Katy Perry",2013],["Firework","Katy Perry",2010],
-  ["Wrecking Ball","Miley Cyrus",2013],["Video Games","Lana Del Rey",2011],
-  ["Bad Guy","Billie Eilish",2019],["7 Rings","Ariana Grande",2019],
-  ["Old Town Road","Lil Nas X",2019],["Circles","Post Malone",2019],
-  ["Stitches","Shawn Mendes",2015],["Havana","Camila Cabello",2017],
-  ["Despacito","Luis Fonsi",2017],["Au Revoir","Mark Forster",2014],
-  ["Chöre","Mark Forster",2016],["Auf uns","Andreas Bourani",2014],
-  ["Atemlos durch die Nacht","Helene Fischer",2013],["Herzbeben","Helene Fischer",2017],
-  ["Wie schön du bist","Sarah Connor",2015],["Musik sein","Wincent Weiss",2016],
-  ["80 Millionen","Max Giesinger",2016],["Lieder","Adel Tawil",2013],
-  ["Easy","Cro",2012],["Traum","Cro",2014],
-  ["Willst du","Alligatoah",2013],["Lieblingsmensch","Namika",2015],
-  ["Herz über Kopf","Joris",2015],["Geiles Leben","Glasperlenspiel",2015],
-  ["Nur noch kurz die Welt retten","Tim Bendzko",2011],["Leider geil","Deichkind",2012],
-  ["Songs für Liam","Kraftklub",2012],["Pocahontas","AnnenMayKantereit",2016],
-  ["Bologna","Wanda",2015],["Roller","Apache 207",2019],
-  ["Dance Monkey","Tones and I",2019],["Blinding Lights","The Weeknd",2019],
-  ["Don't Start Now","Dua Lipa",2019],
+  ["Rolling in the Deep","Adele",2010,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/84/ab/e5/84abe549-c9d6-3de2-cdd0-90e9256a637e/mzaf_7958095177960014950.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/f8/df/0a/f8df0ac9-ae76-9dae-86d3-4e913fc54fb1/634904152062.png/300x300bb.jpg"],
+  ["Someone Like You","Adele",2011,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/cc/7c/82/cc7c82b6-0f0c-a362-952f-6389dbc603ba/mzaf_15156534524546439842.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/f8/df/0a/f8df0ac9-ae76-9dae-86d3-4e913fc54fb1/634904152062.png/300x300bb.jpg"],
+  ["Hello","Adele",2015,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/0f/24/ca/0f24cae7-922b-5d94-7cb5-f31ed211ec2e/mzaf_5861073984927278865.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/89/e0/59/89e0595b-6cfb-ee43-eb31-89e5eb8c3a69/634904074050.png/300x300bb.jpg"],
+  ["Shape of You","Ed Sheeran",2017,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/c8/a1/35/c8a1354a-28aa-639f-0d5a-ff843069a4b7/mzaf_7018698804833750599.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/20/03/4c/20034cdb-b2b1-74a7-2ec0-521ccf471bbd/190295851286.jpg/300x300bb.jpg"],
+  ["Thinking Out Loud","Ed Sheeran",2014,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/f6/ba/79/f6ba7971-5d81-8619-3c11-8c3410541594/mzaf_8092800314487357019.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Features114/v4/58/a2/fa/58a2fa39-e090-78ae-ad6c-870ad1dfd276/dj.xcygdfkl.jpg/300x300bb.jpg"],
+  ["Uptown Funk","Mark Ronson",2014,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/38/55/fe/3855feef-5884-9f0c-a1a5-5c1a9ff4e269/mzaf_16034847874510944537.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music5/v4/43/03/57/430357e0-e142-8d4d-ca56-87f4bd41e017/886444976145.jpg/300x300bb.jpg"],
+  ["Just the Way You Are","Bruno Mars",2010,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/11/93/7d/11937d05-3a3f-599a-ea9e-8807b0c1e352/mzaf_2181317319664947220.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music/5a/48/e3/mzi.gjjmrpau.jpg/300x300bb.jpg"],
+  ["Happy","Pharrell Williams",2013,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/ed/a0/19/eda019cf-2794-66d1-208d-2e2e74c26c3d/mzaf_16469762943852039623.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/76/ff/5e/76ff5ee0-7ab4-2ac2-2598-486a9ccc06e1/886444516877.jpg/300x300bb.jpg"],
+  ["Get Lucky","Daft Punk",2013,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/57/a5/85/57a585aa-f1bc-7619-881b-f8a04a5541d5/mzaf_6906185026678279401.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/e8/43/5f/e8435ffa-b6b9-b171-40ab-4ff3959ab661/886443919266.jpg/300x300bb.jpg"],
+  ["Wake Me Up","Avicii",2013,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/68/1e/60/681e601f-e1f2-4ebb-37de-adf00bdf57b6/mzaf_8266263075137964740.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/18/5b/1e/185b1ef5-5d97-19d8-aebf-8e29e41874ef/13UAAIM59255.rgb.jpg/300x300bb.jpg"],
+  ["Summer","Calvin Harris",2014,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/c3/32/f1/c332f138-aa3c-52b8-c414-e85111b58bf5/mzaf_12226515580236242706.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/da/50/cc/da50cc80-3515-a38d-369b-0d700ffd249d/886444820448.jpg/300x300bb.jpg"],
+  ["Titanium","David Guetta",2011,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/27/c2/c7/27c2c78c-318e-cd6c-deb4-ebcdfec2de24/mzaf_6964948339914536280.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Features125/v4/f0/a4/2c/f0a42c10-829c-8b84-7ac2-271f45d4687e/dj.zykhivrk.jpg/300x300bb.jpg"],
+  ["Don't You Worry Child","Swedish House Mafia",2012,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/f3/c6/0b/f3c60b24-18e4-e0dc-6364-866d22daa45b/mzaf_11917058823636920204.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/7a/a0/33/7aa0335b-167b-c15a-fcac-22e22ed2ea03/5099997933755.jpg/300x300bb.jpg"],
+  ["Royals","Lorde",2013,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/4c/50/2e/4c502ee4-d63e-3f7c-11cc-61b2e0c92656/mzaf_4849324024240261165.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/b9/e2/d0/b9e2d0af-8ce2-e078-d4e2-eccf24d7e206/12UMGIM55707.rgb.jpg/300x300bb.jpg"],
+  ["Radioactive","Imagine Dragons",2012,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/90/10/88/90108854-d950-65c2-2b6a-e7c6bfd27b2f/mzaf_877288468481973932.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music122/v4/f1/47/fd/f147fd03-d70a-1449-3fa4-1b1d544efdb2/12UMGIM46901.rgb.jpg/300x300bb.jpg"],
+  ["Counting Stars","OneRepublic",2013,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/8a/e6/26/8ae626cc-ede8-47d2-d86b-ce7fd562e4d1/mzaf_15251194521255976653.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/cb/eb/26/cbeb26a5-15fd-a9e7-0eff-5ee97e28e7c7/13UMGIM15044.rgb.jpg/300x300bb.jpg"],
+  ["Let Her Go","Passenger",2012,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/67/f4/f8/67f4f8dd-8fce-6fa7-01ec-c29350ca8f1d/mzaf_1223687497450610299.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/70/a8/fc/70a8fc40-b066-5af2-5d45-5dd81678ba45/4250783614956_1448.jpg/300x300bb.jpg"],
+  ["All of Me","John Legend",2013,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/ff/94/6c/ff946ca7-e49a-fdf8-ea5b-11e6f56a0417/mzaf_17369156110722174773.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/22/71/b9/2271b906-85b3-06ee-e611-489b91df0b73/886444160742.jpg/300x300bb.jpg"],
+  ["Stay with Me","Sam Smith",2014,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/d8/90/ef/d890ef3d-95b8-2224-5ff2-4ed56a359449/mzaf_8285804271834164275.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/80/74/b6/8074b6bc-387f-6cc9-5ede-92b76396ad5f/13UAEIM58958.rgb.jpg/300x300bb.jpg"],
+  ["Take Me to Church","Hozier",2013,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/96/ef/7a/96ef7a6b-2108-c2ef-135b-80b78f75a7a7/mzaf_14040329414374651875.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/1a/ba/b8/1abab888-59d3-bced-1423-6b5ec340f23b/15UMGIM58108.rgb.jpg/300x300bb.jpg"],
+  ["Budapest","George Ezra",2014,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/8f/bf/73/8fbf73d5-eb29-6d3d-348e-beeceb04c3d9/mzaf_1339395576983301457.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Features124/v4/36/a8/19/36a8199e-68b4-6a01-e322-a7f898da8ca7/dj.luchzqrj.jpg/300x300bb.jpg"],
+  ["Riptide","Vance Joy",2013,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/69/11/aa/6911aaab-97e2-350a-2f38-2ba0ee1a0926/mzaf_13535035844593719075.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/a6/27/07/a62707a1-7c6c-63d2-4fb9-96804eed9186/075679633996.jpg/300x300bb.jpg"],
+  ["Stolen Dance","Milky Chance",2013,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/74/3d/59/743d59e8-04fd-d163-22ea-6ba379672dee/mzaf_16274260926160643220.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/24/74/3b/24743b01-fa62-81b1-5c42-f77d632007dc/cover.jpg/300x300bb.jpg"],
+  ["Prayer in C","Robin Schulz",2014,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/94/75/9e/94759e53-468d-2bda-7ad7-6ba5f3db2767/mzaf_12139747532670428235.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/1b/d3/4f/1bd34f5f-2681-0d38-a9d9-2e144d45b293/190295592363.jpg/300x300bb.jpg"],
+  ["Faded","Alan Walker",2015,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/ab/18/d9/ab18d9e9-01f0-27ea-3a51-6e08585a0072/mzaf_14299744081264843911.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music114/v4/0d/a3/1a/0da31af7-d0ff-9bee-c427-1b6d0336f6fc/886446321981.jpg/300x300bb.jpg"],
+  ["Closer","The Chainsmokers",2016,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/e9/9d/6f/e99d6fdf-6b71-7567-a423-fce5e51ddad3/mzaf_17383656644300592526.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/fb/1a/a9/fb1aa964-5a7c-6f89-80a4-c35c92d479f6/886445991147.jpg/300x300bb.jpg"],
+  ["Sorry","Justin Bieber",2015,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/66/eb/29/66eb29c0-c2f9-d9df-8af3-3bf2562c9d7c/mzaf_4099789285264521999.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/75/11/84/751184b0-77df-1eff-bb20-dac03247425d/15UMGIM59808.rgb.jpg/300x300bb.jpg"],
+  ["One Dance","Drake",2016,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/99/c9/02/99c90261-eee2-f9a5-f143-7496dca1583b/mzaf_3576977620384404770.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/f2/0d/8b/f20d8bff-a927-ae98-6784-20a1f51cb23e/16UMGIM27642.rgb.jpg/300x300bb.jpg"],
+  ["Shake It Off","Taylor Swift",2014,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/f7/18/af/f718afd0-1a4f-410d-bafa-809d548edb34/mzaf_10394250021096638941.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/fe/57/5f/fe575f85-b843-e190-b043-2605d5f6ec59/14UMGIM34830.rgb.jpg/300x300bb.jpg"],
+  ["Blank Space","Taylor Swift",2014,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/7f/03/ff/7f03ff2e-66e1-0675-04e3-e38bf61ceeb8/mzaf_2677213884751113961.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/32/1d/8e/321d8e9e-d806-b545-fd30-5c7aef575abc/14UMGIM34829.rgb.jpg/300x300bb.jpg"],
+  ["Roar","Katy Perry",2013,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/21/a8/76/21a87607-1fe3-2bd2-753c-0b4b73c22b90/mzaf_9666996724668759977.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/36/21/81/36218129-51b4-df22-cafb-8e9503b53147/13UAAIM70445.rgb.jpg/300x300bb.jpg"],
+  ["Firework","Katy Perry",2010,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/86/d5/a1/86d5a187-7f31-9d5a-74f1-b0d943534d14/mzaf_16759469200115260975.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/ba/ac/ae/baacae0e-6c44-6c1f-60d6-d7f9e6cc01d2/13UABIM57878.rgb.jpg/300x300bb.jpg"],
+  ["Wrecking Ball","Miley Cyrus",2013,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/f8/e8/a2/f8e8a23c-b85d-17dd-9625-b39ec26b171f/mzaf_1866607988873686159.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/e3/e0/84/e3e08400-2d03-75f9-6b8b-a3345452aa98/886444197816.jpg/300x300bb.jpg"],
+  ["Video Games","Lana Del Rey",2011,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/10/4a/17/104a17c5-6047-2b76-a230-c2cc1d09a6fb/mzaf_2879839570180316884.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music118/v4/88/4b/b7/884bb720-8710-af0a-f4d8-2875e14fc04d/00602527829616.rgb.jpg/300x300bb.jpg"],
+  ["Bad Guy","Billie Eilish",2019,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/c3/87/1f/c3871f7e-3260-d615-1c66-5fdca2c3a48f/mzaf_10721331211699880949.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/1a/37/d1/1a37d1b1-8508-54f2-f541-bf4e437dda76/19UMGIM05028.rgb.jpg/300x300bb.jpg"],
+  ["7 Rings","Ariana Grande",2019,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/d5/c8/f3/d5c8f31b-1c8f-93ed-e78b-8c0bce3e8b66/mzaf_14456154925680073521.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/bb/69/07/bb6907de-8ad4-970b-3311-121320e1bf9c/19UMGIM03691.rgb.jpg/300x300bb.jpg"],
+  ["Old Town Road","Lil Nas X",2019,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/47/7d/fd/477dfdf3-9261-cb11-d14f-b7eb454d2c5d/mzaf_4800633009593423692.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/71/3f/d3/713fd3d1-7ffc-ba46-73bf-aa577309ca52/886447622827.jpg/300x300bb.jpg"],
+  ["Circles","Post Malone",2019,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/e5/ed/85/e5ed85cc-3cc0-4b6a-84b9-a11340e28989/mzaf_9565620202920523797.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/6c/13/27/6c13279a-399b-2631-3cb2-6233a91d7a53/19UMGIM78325.rgb.jpg/300x300bb.jpg"],
+  ["Stitches","Shawn Mendes",2015,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/e8/7c/7d/e87c7ddf-d844-6485-085b-95f15f9ee423/mzaf_12884712290949429165.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/e3/d4/de/e3d4def5-886e-da47-e1cf-568566510b53/15UMGIM62454.rgb.jpg/300x300bb.jpg"],
+  ["Havana","Camila Cabello",2017,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/7d/42/fe/7d42fe40-78b9-c546-861e-bda5788bba4e/mzaf_7434858341023410545.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/85/28/70/85287029-19b9-cbe3-d1ab-300781875bf4/886446870298.jpg/300x300bb.jpg"],
+  ["Despacito","Luis Fonsi",2017,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/0d/cb/ec/0dcbec41-5e9e-bd09-7cdd-fdff44acdf78/mzaf_17345185466754008149.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/e2/ef/f0/e2eff0bc-c51d-7de5-9280-6891ddcee71b/18UMGIM85289.rgb.jpg/300x300bb.jpg"],
+  ["Au Revoir","Mark Forster",2014,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/fd/f6/8f/fdf68ffa-6c37-9ce0-3d58-5cb625db1ad3/mzaf_10070926054629551331.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music1/v4/d5/6b/cd/d56bcd69-871f-d31c-e286-df1cf2c94568/886444944694.jpg/300x300bb.jpg"],
+  ["Chöre","Mark Forster",2016,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/71/f8/59/71f8595f-cf30-44e8-8bf3-021e4fbde75e/mzaf_15526366958179967486.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music69/v4/c5/8b/55/c58b5520-4752-5cb5-3686-f43f094cd3e2/886445832143.jpg/300x300bb.jpg"],
+  ["Auf uns","Andreas Bourani",2014,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/ad/3c/61/ad3c61a1-f240-4a25-a33e-57bc71e5add9/mzaf_16275168154031441733.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/71/a6/d5/71a6d5ad-61c1-9cd4-9085-521fa41dfddd/00602537837731.rgb.jpg/300x300bb.jpg"],
+  ["Atemlos durch die Nacht","Helene Fischer",2013,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/be/62/9f/be629f52-58c9-c5e9-a871-b25c826cfe9d/mzaf_11136940745057536408.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/70/47/d8/7047d8cd-f85a-a37f-5ee5-0e54438f8595/13UAAIM81444.rgb.jpg/300x300bb.jpg"],
+  ["Herzbeben","Helene Fischer",2017,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/b1/d3/b6/b1d3b6db-83a8-953f-baa5-2176c930f664/mzaf_7821320525428187654.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/e5/7f/dd/e57fdd22-4fbe-7c44-6c4f-491960f335bb/23UMGIM50752.rgb.jpg/300x300bb.jpg"],
+  ["Wie schön du bist","Sarah Connor",2015,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/4f/a5/53/4fa5534c-586b-69c9-7602-9a8ed25cf548/mzaf_14233598656288038871.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/cb/3f/d1/cb3fd1eb-67a0-5620-ae6a-31a849823a25/15UMGIM19064.rgb.jpg/300x300bb.jpg"],
+  ["Musik sein","Wincent Weiss",2016,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/b8/17/ca/b817ca97-7209-c385-508d-5f266c3a6f06/mzaf_18126675356343319646.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/d2/25/55/d2255524-a806-913a-58a7-d4712b18adc9/00602567062561.rgb.jpg/300x300bb.jpg"],
+  ["80 Millionen","Max Giesinger",2016,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/8c/a3/db/8ca3dbab-22e9-040c-b1d0-6fb0d5c8b4a7/mzaf_10388389663581688460.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music128/v4/ea/8e/b0/ea8eb031-2390-23fe-d45f-d1148c4dd16b/4050538318449.jpg/300x300bb.jpg"],
+  ["Lieder","Adel Tawil",2013,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/53/a5/a6/53a5a674-e191-74f9-6d1f-b9560871e9c5/mzaf_10921256371490867522.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music118/v4/81/9e/a1/819ea1f8-7301-6115-bb25-d2fd6a6ad110/0602537585236.jpg/300x300bb.jpg"],
+  ["Easy","Cro",2012,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/b1/58/9e/b1589e67-2825-6645-249c-87226675fd7e/mzaf_11907832164145529636.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music6/v4/14/4c/9b/144c9b13-aec8-b56d-29df-493cb4a0b1b9/093624941231.jpg/300x300bb.jpg"],
+  ["Traum","Cro",2014,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/b0/21/e1/b021e142-6926-8dbe-2619-3ff999a5c770/mzaf_4428899675628945601.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/4f/83/a9/4f83a996-69d8-774c-71ce-dec8721ca63f/4018939265793.jpg/300x300bb.jpg"],
+  ["Willst du","Alligatoah",2013,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview116/v4/bf/12/90/bf1290a6-9d84-a854-0015-a17372df44ae/mzaf_14479433487154095514.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/1d/e4/18/1de41844-650a-0987-8cec-89cb7015cb32/cover.jpg/300x300bb.jpg"],
+  ["Lieblingsmensch","Namika",2015,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/5d/92/66/5d92663a-bad1-4218-8022-e0e71f3abfe7/mzaf_12138866796745230020.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/05/3a/ba/053aba95-74c4-689b-21c3-9256823a519d/886444585958.jpg/300x300bb.jpg"],
+  ["Herz über Kopf","Joris",2015,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/7a/c8/06/7ac8063f-45f8-7430-8724-c7556c63d2ab/mzaf_1516417004141195954.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/c3/0d/7d/c30d7d24-9e0d-5a81-b66f-2225da6cad00/mzm.jjewfsuy.jpg/300x300bb.jpg"],
+  ["Geiles Leben","Glasperlenspiel",2015,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/f1/90/0f/f1900f05-2895-8341-ab6c-0f10677700f9/mzaf_4281162724203007817.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/7a/1a/63/7a1a637c-3f97-8783-52bb-facb9b5d4c36/16UMGIM67577.rgb.jpg/300x300bb.jpg"],
+  ["Nur noch kurz die Welt retten","Tim Bendzko",2011,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/9c/eb/d3/9cebd391-04ba-47f5-15dc-dbddc17db196/mzaf_2464837171895883732.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music/da/23/70/mzi.epzrqhzk.jpg/300x300bb.jpg"],
+  ["Leider geil","Deichkind",2012,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/27/43/79/27437960-95c0-ef45-17c6-64dad6f4f9ee/mzaf_137467175932261340.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music122/v4/00/20/f8/0020f8af-a875-72bc-a4b0-4f7fbb311d7d/14UMGIM25190.rgb.jpg/300x300bb.jpg"],
+  ["Songs für Liam","Kraftklub",2012,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/83/dd/f6/83ddf6a1-7435-5798-c023-fe892fd3a8b2/mzaf_247024989322092110.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music122/v4/4c/e9/ed/4ce9ed7d-0b10-5a37-ef63-2fee6fb0a60e/11UMGIM17662.rgb.jpg/300x300bb.jpg"],
+  ["Pocahontas","AnnenMayKantereit",2016,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/19/f6/0b/19f60b97-7f9e-c68c-701a-76d9101772f6/mzaf_14957886437352774505.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/d3/bb/21/d3bb215b-a86e-cf8a-93e2-abc3b2d2eb76/15UMGIM74958.rgb.jpg/300x300bb.jpg"],
+  ["Bologna","Wanda",2015,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/34/62/15/34621545-c815-ea02-3d9b-6403ef994b82/mzaf_18262039186839849308.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/2f/31/4c/2f314cf9-20bb-5371-1c7d-39134a713985/24UMGIM64537.rgb.jpg/300x300bb.jpg"],
+  ["Roller","Apache 207",2019],
+  ["Dance Monkey","Tones and I",2019,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/ec/f5/e1/ecf5e124-0b56-e11b-078d-e21d85abf79d/mzaf_14396866678275226571.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/2a/62/0a/2a620a1e-3e10-2886-2b8e-7a4f3ddfc6bf/075679775092.jpg/300x300bb.jpg"],
+  ["Blinding Lights","The Weeknd",2019,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/0c/c5/03/0cc503b5-9299-b207-a13c-ba5358733c56/mzaf_18217607061023109918.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/2b/b9/fe/2bb9fef5-d7f3-8345-25a9-db0e79fde4e4/20UMGIM11048.rgb.jpg/300x300bb.jpg"],
+  ["Don't Start Now","Dua Lipa",2019,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/9a/cd/35/9acd35a1-359b-3ed8-c0b6-b72e53e4b767/mzaf_13835733052143207210.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/dd/df/93/dddf93bb-c7d3-f6b7-c4a1-2defe2731df0/19UMGIM94980.rgb.jpg/300x300bb.jpg"],
   /* 2020er */
-  ["Levitating","Dua Lipa",2020],["As It Was","Harry Styles",2022],
-  ["Break My Soul","Beyoncé",2022],["Anti-Hero","Taylor Swift",2022],
-  ["Flowers","Miley Cyrus",2023],["Drivers License","Olivia Rodrigo",2021],
-  ["Easy on Me","Adele",2021],["Bad Habits","Ed Sheeran",2021],
-  ["Montero (Call Me by Your Name)","Lil Nas X",2021],["Heat Waves","Glass Animals",2020],
-  ["Komet","Udo Lindenberg",2023],["Wildberry Lillet","Nina Chuba",2022],
-  ["Friesenjung","Ski Aggu",2023],["Zukunft Pink","Peter Fox",2022]
+  ["Levitating","Dua Lipa",2020,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/d7/e7/72/d7e77269-8dcf-3208-95ad-168a3d3e8a60/mzaf_9174486765256186106.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/a7/26/e6/a726e67a-8c59-909a-30f6-0e1f9790a83f/20UM1IM17661.rgb.jpg/300x300bb.jpg"],
+  ["As It Was","Harry Styles",2022,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/67/10/16/67101606-3869-ca44-6c03-e13d6322cb51/mzaf_1135399237022217274.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/2a/19/fb/2a19fb85-2f70-9e44-f2a9-82abe679b88e/886449990061.jpg/300x300bb.jpg"],
+  ["Break My Soul","Beyoncé",2022,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/fa/60/b4/fa60b48b-5906-0a64-6853-92b5c648c953/mzaf_1241862116086704234.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music112/v4/05/05/f3/0505f338-9873-feb4-af7f-27a470405e5f/196589246974.jpg/300x300bb.jpg"],
+  ["Anti-Hero","Taylor Swift",2022,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/8f/f9/0f/8ff90fc2-73c7-4e32-3582-3bd994fb2ac8/mzaf_1917727201378902263.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music122/v4/8b/59/4b/8b594b75-5a1a-9a39-e003-b227d09d5b37/22UM1IM07364.rgb.jpg/300x300bb.jpg"],
+  ["Flowers","Miley Cyrus",2023,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/c5/46/32/c546324e-d129-4630-45cd-78092836ce4f/mzaf_14963616412621662357.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/c4/40/d8/c440d88a-2bcd-5d10-e814-e482271134f4/196871387361.jpg/300x300bb.jpg"],
+  ["Drivers License","Olivia Rodrigo",2021,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/36/62/61/366261be-0996-d73d-de6f-03417867c800/mzaf_8201528327761821135.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/02/ed/8c/02ed8cab-c089-2fdd-7ce6-ab334a9a4e19/21UMGIM26093.rgb.jpg/300x300bb.jpg"],
+  ["Easy on Me","Adele",2021,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/4c/08/30/4c08305e-0556-30a1-d1ba-2f916b56d62c/mzaf_10419822985277809788.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/73/6d/7c/736d7cfb-c79d-c9a9-4170-5e71d008dea1/886449666430.jpg/300x300bb.jpg"],
+  ["Bad Habits","Ed Sheeran",2021,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/f2/08/5d/f2085d7c-a4d0-451b-4d1d-ccc3057ab6e2/mzaf_11771336260379351390.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/63/45/cc/6345cc98-aa83-ad6e-e3c9-1a36ff9838a4/190296614316.jpg/300x300bb.jpg"],
+  ["Montero (Call Me by Your Name)","Lil Nas X",2021,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/dd/34/ae/dd34ae43-5c0f-1106-df51-d0cf5471a47c/mzaf_18406215460728875922.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/8d/ef/37/8def37cf-f641-1bba-f312-61a9b8d19fbf/886449068029.jpg/300x300bb.jpg"],
+  ["Heat Waves","Glass Animals",2020,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/1d/df/8a/1ddf8ade-5f39-cb5b-879e-de79101edf0f/mzaf_9672076298936912574.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/2c/cd/3e/2ccd3e81-d1d5-e535-06df-b59bfeeaba2e/20UMGIM67087.rgb.jpg/300x300bb.jpg"],
+  ["Komet","Udo Lindenberg",2023,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/c8/4b/3b/c84b3b17-a6d1-bb27-f307-567b5437a81c/mzaf_1931028906472802154.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music123/v4/50/49/17/50491796-e488-a0ae-03ff-cab5afb4aef1/5054197494963.jpg/300x300bb.jpg"],
+  ["Wildberry Lillet","Nina Chuba",2022,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/a5/3f/09/a53f0991-556b-cdb2-446d-c48e7d162d49/mzaf_7781335998814493354.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music112/v4/d4/b8/d0/d4b8d06f-ee91-74de-09fc-e1292a160f85/196589308535.jpg/300x300bb.jpg"],
+  ["Friesenjung","Ski Aggu",2023,"https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/9c/6f/e6/9c6fe68c-7a4b-9c6f-2012-0cee4e5bfd7f/mzaf_16147668685844008010.plus.aac.p.m4a","https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/98/d3/3e/98d33e00-01b7-5351-0a3c-3e0e92a49899/197902569183.jpg/300x300bb.jpg"],
+  ["Zukunft Pink","Peter Fox",2022]
 ];
 
 /* ---------- Grundzustand ---------- */
@@ -505,6 +679,8 @@ var state = {
 var secretFull = null;
 var deck = [];
 var resolveCache = {};
+var badPreviews = {};      /* Preview-URLs, die im Browser nicht luden */
+var secretReplacements = 0; /* Ersatz-Songs pro Runde bei Ladefehlern */
 var busy = false;
 var gameGen = 0;
 var pendingRetry = null;
@@ -560,22 +736,22 @@ function refreshRoomUi(){
   if (isHost) $("inviteLink").value = inviteUrl();
 }
 
-/* ---------- Songausschnitte über die öffentliche iTunes-Search-API (JSONP) ---------- */
+/* ---------- Songausschnitte: eingebettete iTunes-Previews, Suche nur als Fallback ---------- */
 function normalize(s){
   return String(s || "").toLowerCase()
-    .replace(/ß/g, "ss").normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/ß/g, "ss").replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").normalize("NFD").replace(/[\u0300-\u036f]/g, "")
     .replace(/&/g, " and ").replace(/[^a-z0-9]+/g, " ").trim().replace(/\s+/g, " ");
 }
 function mainTitle(title){
   return normalize(String(title).replace(/\([^)]*\)/g, " ").replace(/\[[^\]]*\]/g, " "));
 }
 var jsonpSeq = 0;
-function itunesSearch(term){
+function itunesSearchJsonp(term, country){
   return new Promise(function(resolve){
     var cb = "__hitstarCb" + (++jsonpSeq);
     var script = document.createElement("script");
     var done = false;
-    var timer = setTimeout(function(){ finish(null); }, 6000);
+    var timer = setTimeout(function(){ finish(null); }, 12000);
     function finish(data){
       if (done) return; done = true;
       clearTimeout(timer);
@@ -586,9 +762,32 @@ function itunesSearch(term){
     window[cb] = function(data){ finish(data); };
     script.onerror = function(){ finish(null); };
     script.src = "https://itunes.apple.com/search?term=" + encodeURIComponent(term) +
-      "&country=DE&media=music&entity=song&limit=15&callback=" + cb;
+      "&country=" + (country || "DE") + "&media=music&entity=song&limit=15&callback=" + cb;
     document.head.appendChild(script);
   });
+}
+/* Nur noch Fallback für Songs ohne eingebettete Preview: fetch (die API
+   erlaubt CORS) mit 10 s Timeout und Retries mit Backoff, danach JSONP.
+   Liefert null erst, wenn wirklich alles fehlgeschlagen ist. */
+function itunesSearch(term, country){
+  var url = "https://itunes.apple.com/search?term=" + encodeURIComponent(term) +
+    "&country=" + (country || "DE") + "&media=music&entity=song&limit=15";
+  function attempt(n){
+    var ctrl = ("AbortController" in window) ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function(){ ctrl.abort(); }, 10000) : null;
+    return fetch(url, ctrl ? { signal: ctrl.signal } : undefined).then(function(res){
+      if (timer) clearTimeout(timer);
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      return res.json();
+    }).catch(function(){
+      if (timer) clearTimeout(timer);
+      if (n < 2) return new Promise(function(r){ setTimeout(r, 800 * Math.pow(2, n)); })
+        .then(function(){ return attempt(n + 1); });
+      return itunesSearchJsonp(term, country);
+    });
+  }
+  if (!("fetch" in window)) return itunesSearchJsonp(term, country);
+  return attempt(0);
 }
 function matchTrack(song, results){
   var wantTitle = mainTitle(song[0]);
@@ -614,7 +813,15 @@ function matchTrack(song, results){
   return best;
 }
 /* Liefert {status:"ok",card} | {status:"nomatch"} | {status:"error"} */
+function embeddedCard(index){
+  var song = SONGS[index];
+  if (!song[3] || badPreviews[song[3]]) return null;
+  return { title: song[0], artist: song[1], year: song[2],
+           previewUrl: song[3], artwork: song[4] || null };
+}
 function resolveSong(index){
+  var embedded = embeddedCard(index);
+  if (embedded) return Promise.resolve({ status: "ok", card: embedded });
   if (resolveCache[index]) return Promise.resolve(resolveCache[index]);
   var song = SONGS[index];
   var cleanTitle = String(song[0]).replace(/\([^)]*\)/g, "").trim();
@@ -626,7 +833,12 @@ function resolveSong(index){
        die Artist-Prüfung in matchTrack bleibt bestehen. */
     return itunesSearch(cleanTitle).then(function(data2){
       if (!data2) return { status: "error" };
-      return matchTrack(song, data2.results);
+      var hit2 = matchTrack(song, data2.results);
+      if (hit2) return hit2;
+      return itunesSearch(song[1] + " " + cleanTitle, "US").then(function(data3){
+        if (!data3) return { status: "error" };
+        return matchTrack(song, data3.results);
+      });
     });
   }).then(function(hit){
     if (hit && hit.status === "error") return hit;
@@ -648,7 +860,10 @@ function shuffledDeck(){
     var j = Math.floor(Math.random() * (i + 1));
     var tmp = idx[i]; idx[i] = idx[j]; idx[j] = tmp;
   }
-  return idx;
+  /* Songs mit eingebetteter Preview zuerst ziehen; die wenigen ohne
+     kommen erst dran, wenn alle eingebetteten durch sind. */
+  return idx.filter(function(i){ return embeddedCard(i); })
+    .concat(idx.filter(function(i){ return !embeddedCard(i); }));
 }
 function titlesInUse(){
   var used = {};
@@ -656,18 +871,26 @@ function titlesInUse(){
   if (secretFull) used[secretFull.title + "|" + secretFull.artist] = true;
   return used;
 }
-/* Zieht eine Karte mit abspielbarem Ausschnitt; Songs ohne passende Preview werden übersprungen. */
+/* Zieht eine Karte mit abspielbarem Ausschnitt. Eingebettete Previews
+   kommen ohne Netz sofort; nur Songs ohne eingebettete Preview laufen
+   über die Fallback-Suche. null gibt es erst nach mehreren echten
+   Fehlversuchen, nicht schon bei einem langsamen Batch. */
 function drawCard(){
-  var tried = 0;
-  function attempt(){
-    if (tried >= 25) return Promise.resolve(null);
-    if (!deck.length){
-      var used = titlesInUse();
-      deck = shuffledDeck().filter(function(i){ return !used[SONGS[i][0] + "|" + SONGS[i][1]]; });
-      if (!deck.length) return Promise.resolve(null);
+  function ensureDeck(){
+    if (deck.length) return true;
+    var used = titlesInUse();
+    deck = shuffledDeck().filter(function(i){ return !used[SONGS[i][0] + "|" + SONGS[i][1]]; });
+    return deck.length > 0;
+  }
+  function attempt(tried){
+    if (!ensureDeck()) return Promise.resolve(null);
+    /* Schnellpfad: erste eingebettete Karte im Stapel, kein Netz nötig. */
+    for (var k = 0; k < deck.length; k++){
+      var card = embeddedCard(deck[k]);
+      if (card){ deck.splice(k, 1); return Promise.resolve(card); }
     }
-    var batch = deck.splice(0, 5);
-    tried += batch.length;
+    if (tried >= 25) return Promise.resolve(null);
+    var batch = deck.splice(0, 3);
     return Promise.all(batch.map(resolveSong)).then(function(results){
       var chosen = -1, errors = 0;
       results.forEach(function(r, i){
@@ -682,10 +905,18 @@ function drawCard(){
       deck = back.concat(deck);
       if (chosen !== -1) return results[chosen].card;
       if (errors === batch.length) return null; /* Netzproblem */
-      return attempt();
+      return attempt(tried + batch.length);
     });
   }
-  return attempt();
+  function round(n){
+    return attempt(0).then(function(card){
+      if (card || n >= 2) return card;
+      /* Netzproblem: kurz warten und noch einmal, statt sofort Fehler. */
+      return new Promise(function(r){ setTimeout(r, 1500 * (n + 1)); })
+        .then(function(){ return round(n + 1); });
+    });
+  }
+  return round(0);
 }
 
 /* ---------- Spielstand synchronisieren (Host ist autoritativ) ---------- */
@@ -749,7 +980,8 @@ function startGame(solo, startPlayer){
     });
   });
 }
-function drawSecret(gen){
+function drawSecret(gen, keepReplacements){
+  if (!keepReplacements) secretReplacements = 0;
   state.phase = "loading";
   state.error = null;
   state.secret = null;
@@ -1088,6 +1320,24 @@ $("progressBar").addEventListener("keydown", function(e){
   if (e.key === "ArrowRight"){ audio.currentTime = Math.min(audio.duration || 30, audio.currentTime + 5); e.preventDefault(); }
   if (e.key === "ArrowLeft"){ audio.currentTime = Math.max(0, audio.currentTime - 5); e.preventDefault(); }
 });
+/* Lädt eine Preview-URL im Browser nicht (toter Link, CDN blockiert),
+   zieht der Host automatisch einen Ersatz-Song, statt dass beide vor
+   einem stummen geheimen Song sitzen. Max. 3 Ersatz-Songs pro Runde. */
+function replaceSecretIfBroken(url){
+  if (!isHost || busy || state.phase !== "guess" || !secretFull) return;
+  if (!url || secretFull.previewUrl !== url) return;
+  if (secretReplacements >= 3) return;
+  secretReplacements++;
+  badPreviews[url] = true;
+  busy = true;
+  pendingRetry = "next";
+  drawSecret(gameGen, true);
+}
+audio.addEventListener("error", function(){
+  if (!currentAudioUrl || state.phase !== "guess") return;
+  if (isHost) replaceSecretIfBroken(currentAudioUrl);
+  else sendToHost({ type: "previewError", url: currentAudioUrl });
+}, true);
 audio.addEventListener("timeupdate", updateProgress);
 audio.addEventListener("loadedmetadata", updateProgress);
 audio.addEventListener("play", reflectPlayState);
@@ -1222,6 +1472,8 @@ function handleGuestMessage(msg){
     executeRematch();
   } else if (msg.type === "toLobby"){
     executeToLobby();
+  } else if (msg.type === "previewError"){
+    replaceSecretIfBroken(msg.url);
   }
 }
 function createHostPeer(){

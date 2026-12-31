@@ -4,17 +4,21 @@ Eigenständiges Musik-Zeitleisten-Spiel für Markus (fester Host) und Anaïs
 (feste zweite Spielerin). Läuft komplett außerhalb von Muse: Anaïs braucht
 kein Muse, kein Instagram und kein Login, nur den Browser-Link.
 
+**Spielen:** https://drathal.github.io/hitst-r/
+(GitHub Pages aus diesem Repository, Branch `main`, Ordner `/` – kein
+Ablaufdatum, kein Badge. Ein Push auf `main` aktualisiert die Seite.)
+
 ## Spielen
 
-1. Markus öffnet die aktuelle URL (steht in `last-deploy.json`), bleibt in
-   der Lobby und kopiert den Einladungslink für Anaïs. Seine Host-Raum-ID
-   bleibt im Browser gespeichert und überlebt Neuladen, sodass derselbe
-   Einladungslink weiter gilt. Mit **Neue Raum-ID** in der Lobby oder der
-   URL-Endung `?new=1` erzeugt er bewusst eine frische ID; der alte
-   Einladungslink gilt danach nicht mehr. Ist die gespeicherte ID noch von
-   einer alten Lobby (anderer Tab/Browser) belegt, vergibt das Spiel nach
-   kurzem Warten automatisch eine neue ID und aktualisiert den
-   Einladungslink in der Lobby – dann den dort angezeigten Link schicken.
+1. Markus öffnet die URL oben, bleibt in der Lobby und kopiert den
+   Einladungslink für Anaïs. Seine Host-Raum-ID bleibt im Browser
+   gespeichert und überlebt Neuladen, sodass derselbe Einladungslink
+   weiter gilt. Mit **Neue Raum-ID** in der Lobby oder der URL-Endung
+   `?new=1` erzeugt er bewusst eine frische ID; der alte Einladungslink
+   gilt danach nicht mehr. Ist die gespeicherte ID noch von einer alten
+   Lobby (anderer Tab/Browser) belegt, vergibt das Spiel nach kurzem
+   Warten automatisch eine neue ID und aktualisiert den Einladungslink
+   in der Lobby – dann den dort angezeigten Link schicken.
 2. Anaïs öffnet den Einladungslink und ist direkt verbunden; ihr
    „bereit“-Status erscheint erst nach der Verbindung.
 3. Markus wählt 5, 7 oder 10 Karten und startet. Beide hören denselben
@@ -25,40 +29,47 @@ kein Muse, kein Instagram und kein Login, nur den Browser-Link.
 Markus muss seine Lobby geöffnet lassen: Die Verbindung läuft per
 PeerJS/WebRTC direkt zwischen den beiden Browsern.
 
-## Deployen (nach jeder Änderung)
+## Song-Previews
+
+Die Preview-URLs (und Cover) von 333 der 339 kuratierten Songs sind
+vorab aufgelöst und in `index.html` eingebettet
+(`[Titel, Artist, Jahr, PreviewUrl, ArtworkUrl]`). Das Spiel braucht
+zur Laufzeit **keine** iTunes-Suche mehr; Startkarten und geheimer Song
+kommen sofort und ohne Netz-Abhängigkeit von der Search-API. Nur die
+6 Songs ohne iTunes-Preview (u. a. „Boulevard of Broken Dreams“,
+„Roller“) würden – erst wenn alle eingebetteten durch sind – per
+Fallback-Suche (fetch mit Retries, JSONP als letzter Ausweg) versucht.
+Lädt eine Preview-URL im Browser einmal nicht, zieht der Host
+automatisch einen Ersatz-Song (max. 3 pro Runde).
+
+Neu auflösen (z. B. nach Songlisten-Änderungen):
 
 ```bash
 cd ~/workspace/projects/fucking-hitstar
-./deploy.sh
+node resolve-previews.js          # nur Einträge ohne Preview
+node resolve-previews.js --force  # alle neu auflösen
 ```
 
-Das Skript veröffentlicht `index.html` anonym über ship.page (kein Account,
-kein API-Key), prüft die neue Seite per HTTP (Status 200, Titel
-„Fucking Hitstär“, keine unerwünschten Texte) und gibt neue URL und
-Ablaufdatum aus. URL und Ablauf werden in `last-deploy.json` gespeichert.
+## Deployen (nach jeder Änderung)
 
-Wichtig:
+Änderungen committen und auf `main` pushen – GitHub Pages serviert
+`index.html` aus dem Repository-Root, die Seite ist kurz danach unter
+https://drathal.github.io/hitst-r/ aktuell.
 
-- Jeder anonyme Deploy bekommt eine **neue URL** und läuft nach etwa
-  **7 Tagen** ab. Danach einfach erneut `./deploy.sh` ausführen und den
-  neuen Link verwenden.
-- Der von ship.page zurückgegebene Claim-Token wird bewusst weder
-  ausgegeben noch gespeichert.
+(`deploy.sh`/`deploy.py`/`last-deploy.json` sind der alte anonyme
+ship.page-Weg mit 7-Tage-Ablauf und werden nicht mehr gebraucht.)
+
 - Einladungslinks nur an Anaïs schicken: Jeder mit dem Link kann
   versuchen, als zweite Spielerin beizutreten.
-- Das kleine „Hosted on ship.page“-Badge unten rechts gehört zur
-  kostenlosen ship.page-Stufe und lässt sich dort nicht legitim
-  standardmäßig ausblenden; Besucher können es wegklicken. Entfernt wird
-  es laut ship.page mit Pro (4 USD/Monat) oder einem Page Pass
-  (9 USD einmalig für eine Seite). Ein kostenloser Claim-Account entfernt
-  das Badge nicht.
 
 ## Dateien
 
 - `index.html` – das komplette Spiel (eine Datei, keine Build-Schritte)
-- `deploy.sh` / `deploy.py` – anonymer Deploy zu ship.page inkl. Prüfung
-- `last-deploy.json` – letzte veröffentlichte URL und Ablaufdatum
+- `resolve-previews.js` – löst iTunes-Preview-URLs vorab auf und bettet
+  sie in `index.html` ein
 - `CHANGELOG.md` – Versions-/Änderungsnotizen
+- `deploy.sh` / `deploy.py` / `last-deploy.json` – alter ship.page-Deploy
+  (Legacy, nicht mehr nötig)
 
 ## Feste Eigenschaften (nicht wieder einbauen)
 
