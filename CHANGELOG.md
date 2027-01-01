@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.6.0 – 2027-01-01
+
+- Ein-Handy-Modus: In der Lobby wählt Markus zwischen
+  **„Zusammen an einem Handy“** und **„Jeder am eigenen Handy“**
+  (vorausgewählt, bisheriger Ablauf mit Einladungslink unverändert).
+  An einem Handy spielen beide abwechselnd auf demselben Gerät:
+  Vor jedem Zug kommt eine Übergabe-Ansicht („Handy weitergeben“,
+  groß „Markus/Anaïs ist dran“), erst nach dem Tippen auf
+  „Los geht's“ wird der Song gezogen. Wer dran ist, sieht nur die
+  eigene Zeitleiste groß; Ziel fest 10, „Song nicht mehr spielen“
+  und Revanche (mit wechselnder Startperson und Übergabe) wie
+  bisher. Keine Verbindung nötig; ein laufendes Ein-Handy-Spiel
+  wird nicht an ein verbundenes zweites Handy gesendet.
+
 ## 1.5.0 – 2027-01-01
 
 - Anaïs’ Deezer-Playlist („Favorite tracks“, 421 Titel) ins Spiel

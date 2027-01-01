@@ -67,6 +67,17 @@
   .btn-ghost{background:transparent;color:var(--ink);border:1px solid var(--line);width:100%}
   .btn-copy{background:var(--yellow);color:#241a00;border:0;border-radius:14px;padding:12px 18px;font-weight:800;flex:0 0 auto}
   .stack{display:grid;gap:10px;margin-top:16px}
+  .mode-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 18px}
+  .mode-btn{background:var(--panel2);color:var(--ink);border:2px solid var(--line);
+    border-radius:16px;padding:14px 10px;font-weight:800;font-size:16px;min-height:60px;line-height:1.25}
+  .mode-btn.selected{background:var(--yellow);border-color:var(--yellow);color:#241a00}
+  .handover{text-align:center;padding:44px 22px 36px}
+  .handover .avatar{width:84px;height:84px;border-radius:50%;margin:0 auto 18px;display:grid;place-items:center;
+    font-family:"Bricolage Grotesque",system-ui,sans-serif;font-weight:800;font-size:38px;color:var(--accent-ink)}
+  .handover .avatar.p0{background:var(--accent);color:#fff}
+  .handover .avatar.p1{background:var(--yellow)}
+  .handover .pass{color:var(--muted);font-size:16px;margin:0 0 8px}
+  .handover h2{font-size:clamp(32px,8vw,44px);margin:0 0 28px}
   details.join{margin-top:18px;border-top:1px solid var(--line);padding-top:14px}
   details.join summary{cursor:pointer;color:var(--muted);font-size:15px;min-height:36px;display:flex;align-items:center}
   .join-row{display:flex;gap:10px;margin-top:10px}
@@ -176,6 +187,10 @@
     <section id="lobbyView">
       <div class="card">
         <h2>Wer spielt mit?</h2>
+        <div class="mode-row" id="modeRow" hidden>
+          <button type="button" class="mode-btn" id="modeLocalBtn" aria-pressed="false">Zusammen an einem Handy</button>
+          <button type="button" class="mode-btn selected" id="modeRemoteBtn" aria-pressed="true">Jeder am eigenen Handy</button>
+        </div>
         <div class="seats" id="seats"></div>
 
         <div id="inviteBlock">
@@ -237,6 +252,8 @@
         <audio id="audio" preload="auto"></audio>
         <div id="revealBox"></div>
       </div>
+
+      <div class="card handover" id="handoverBox" hidden></div>
 
       <div class="card finish" id="finishBox" hidden></div>
 
@@ -323,9 +340,11 @@ if (!isHost) {
 }
 
 var state = {
-  phase: "lobby",            /* lobby | loading | guess | reveal | finished */
+  phase: "lobby",            /* lobby | handover | loading | guess | reveal | finished */
   target: 10,
   solo: false,
+  onePhone: false,           /* beide abwechselnd an einem Handy, mit Übergabe-Ansicht */
+  handoverIntro: false,      /* erste Übergabe vor dem ersten Zug */
   turn: 0,
   round: 1,
   players: [
@@ -393,6 +412,8 @@ var busy = false;
 var gameGen = 0;
 var pendingRetry = null;
 var lastSolo = false;
+var lastLocal = false;
+var lobbyMode = "remote";    /* Lobby-Wahl des Hosts: "local" | "remote" */
 var lastStartPlayer = 0;
 var selectedSlot = null;
 var sentLock = false;
@@ -419,6 +440,9 @@ function esc(s){
   });
 }
 function myName(){ return isHost ? "Markus" : "Anaïs"; }
+/* Wessen Sicht dieses Gerät gerade zeigt: an einem Handy immer die
+   Person, die dran ist, sonst die eigene. */
+function viewIndex(){ return state.onePhone ? state.turn : myIndex; }
 function toast(msg){
   var t = $("toast"); t.textContent = msg; t.classList.add("show");
   clearTimeout(t._h); t._h = setTimeout(function(){ t.classList.remove("show"); }, 2600);
@@ -640,6 +664,7 @@ function sanitizedState(){
   return copy;
 }
 function broadcast(){
+  if (state.onePhone) return; /* Ein-Handy-Spiel bleibt auf diesem Gerät */
   if (isHost && guestConn && guestConn.open){
     try { guestConn.send({ type: "state", state: sanitizedState() }); } catch (e) {}
   }
@@ -654,15 +679,17 @@ function sendToHost(msg){
 }
 
 /* ---------- Spielablauf (läuft auf dem Host) ---------- */
-function startGame(solo, startPlayer){
+function startGame(solo, startPlayer, local){
   if (!isHost || busy) return;
   if (!songsLoaded){ toast("Songliste lädt noch…"); return; }
-  if (!solo && !state.players[1].connected){ toast("Anaïs ist noch nicht da."); return; }
+  if (!solo && !local && !state.players[1].connected){ toast("Anaïs ist noch nicht da."); return; }
   busy = true;
-  lastSolo = solo; lastStartPlayer = startPlayer;
+  lastSolo = solo; lastStartPlayer = startPlayer; lastLocal = !!local;
   pendingRetry = "start";
   var gen = ++gameGen;
   state.solo = solo;
+  state.onePhone = !!local;
+  state.handoverIntro = false;
   state.phase = "loading";
   state.error = null;
   state.winner = null;
@@ -686,6 +713,17 @@ function startGame(solo, startPlayer){
       if (gen !== gameGen) { busy = false; return; }
       if (!second) return loadFailed(gen);
       state.players[1].timeline = [second];
+      if (state.onePhone){
+        /* Erst Übergabe-Ansicht, der Song wird erst nach dem Tippen gezogen. */
+        state.phase = "handover";
+        state.handoverIntro = true;
+        state.secret = null;
+        secretFull = null;
+        pendingRetry = null;
+        busy = false;
+        sync();
+        return;
+      }
       return drawSecret(gen);
     });
   });
@@ -739,16 +777,34 @@ function executeNext(player){
     sync();
     return;
   }
-  busy = true;
-  pendingRetry = "next";
   state.turn = state.solo ? 0 : 1 - state.turn;
   state.round++;
+  if (state.onePhone){
+    /* Übergabe-Ansicht: Auflösung und Zeitleisten verschwinden, der
+       nächste Song wird erst nach dem Tippen gezogen. */
+    state.phase = "handover";
+    state.handoverIntro = false;
+    state.secret = null;
+    state.lastResult = null;
+    secretFull = null;
+    pendingRetry = null;
+    sync();
+    return;
+  }
+  busy = true;
+  pendingRetry = "next";
+  drawSecret(gameGen);
+}
+function executeHandover(){
+  if (!isHost || !state.onePhone || state.phase !== "handover" || busy) return;
+  busy = true;
+  pendingRetry = "next";
   drawSecret(gameGen);
 }
 function executeRematch(){
   if (!isHost || state.phase !== "finished") return;
   var nextStarter = state.solo ? 0 : 1 - lastStartPlayer;
-  startGame(state.solo, nextStarter);
+  startGame(state.solo, nextStarter, state.onePhone);
 }
 function executeToLobby(){
   if (!isHost) return;
@@ -758,6 +814,7 @@ function executeToLobby(){
   secretFull = null;
   state.phase = "lobby";
   state.solo = false;
+  state.onePhone = false;
   state.secret = null;
   state.lastResult = null;
   state.winner = null;
@@ -768,7 +825,7 @@ function executeToLobby(){
 }
 function executeRetry(){
   if (!isHost || busy || !pendingRetry) return;
-  if (pendingRetry === "start"){ startGame(lastSolo, lastStartPlayer); return; }
+  if (pendingRetry === "start"){ startGame(lastSolo, lastStartPlayer, lastLocal); return; }
   busy = true;
   drawSecret(gameGen);
 }
@@ -796,7 +853,7 @@ function artHtml(card){
 function timelineHtml(playerIdx){
   var p = state.players[playerIdx];
   var isActive = state.phase === "guess" && state.turn === playerIdx;
-  var mine = myIndex === playerIdx;
+  var mine = viewIndex() === playerIdx;
   var html = '<section class="card timeline"><h3>' + esc(p.name) +
     ' <span class="cnt">' + p.timeline.length + " von " + state.target + " Karten</span></h3>";
   html += '<div class="era"><span>FRÜHER</span><span>SPÄTER</span></div>';
@@ -826,7 +883,7 @@ function renderLobby(){
   var seats = "";
   for (var i = 0; i < 2; i++){
     var p = state.players[i];
-    var showState = i === 0 || p.connected;
+    var showState = i === 0 || p.connected || (isHost && lobbyMode === "local");
     seats += '<div class="seat p' + i + '"><div class="avatar">' + esc(p.name.charAt(0)) + "</div><div>" +
       '<div class="who">' + esc(p.name) + "</div>" +
       '<div class="role">' + (i === 0 ? "Host" : "") +
@@ -835,8 +892,15 @@ function renderLobby(){
   }
   $("seats").innerHTML = seats;
   if (isHost){
-    var ready = state.players[1].connected && songsLoaded;
-    $("startBtn").disabled = !ready;
+    var local = lobbyMode === "local";
+    $("modeLocalBtn").classList.toggle("selected", local);
+    $("modeLocalBtn").setAttribute("aria-pressed", local);
+    $("modeRemoteBtn").classList.toggle("selected", !local);
+    $("modeRemoteBtn").setAttribute("aria-pressed", !local);
+    $("inviteBlock").hidden = local;
+    $("joinDetails").hidden = local;
+    $("soloBtn").hidden = local;
+    $("startBtn").disabled = !(songsLoaded && (local || state.players[1].connected));
     $("startBtn").textContent = "Spiel starten";
     $("soloBtn").disabled = state.players[1].connected || !songsLoaded;
     $("blacklistBtn").hidden = blacklist().length === 0;
@@ -854,8 +918,8 @@ function renderGame(){
     var p = state.players[i];
     var active = (state.phase === "guess" || state.phase === "reveal") && state.turn === i;
     return '<div class="score' + (active ? " active" : "") + '"><div class="nm">' + esc(p.name) +
-      (i === myIndex ? ' <span style="color:var(--muted);font-weight:400;font-size:13px">(Du)</span>' : "") +
-      (p.connected && !state.solo ? ' <span class="dot ok" title="verbunden"></span>' : "") +
+      (!state.onePhone && i === myIndex ? ' <span style="color:var(--muted);font-weight:400;font-size:13px">(Du)</span>' : "") +
+      (p.connected && !state.solo && !state.onePhone ? ' <span class="dot ok" title="verbunden"></span>' : "") +
       '</div><div class="ct"><b>' + p.timeline.length + "</b> / " + state.target + " Karten</div></div>";
   }).join("");
 
@@ -863,8 +927,12 @@ function renderGame(){
   if (state.phase === "loading"){
     banner.innerHTML = state.error ? "Da klemmt was" : "Einen Moment…" +
       '<span class="sub">Der nächste Song wird geladen.</span>';
+  } else if (state.phase === "handover"){
+    banner.textContent = "";
   } else if (state.phase === "guess"){
-    banner.innerHTML = state.turn === myIndex
+    banner.innerHTML = state.onePhone
+      ? esc(state.players[state.turn].name) + " ist dran"
+      : state.turn === myIndex
       ? 'Du bist dran<span class="sub">Hör dir den Ausschnitt an und ordne den Song in deine Zeitleiste ein.</span>'
       : esc(state.players[state.turn].name) + ' ist dran<span class="sub">Hör mit und schau zu, wo der Song landet.</span>';
   } else if (state.phase === "reveal"){
@@ -874,7 +942,17 @@ function renderGame(){
   }
 
   var finished = state.phase === "finished";
-  $("playerCard").hidden = finished;
+  var handover = state.phase === "handover";
+  $("handoverBox").hidden = !handover;
+  if (handover){
+    var hp = state.players[state.turn];
+    $("handoverBox").innerHTML =
+      '<div class="avatar p' + state.turn + '">' + esc(hp.name.charAt(0)) + "</div>" +
+      (state.handoverIntro ? "" : '<p class="pass">Handy weitergeben</p>') +
+      "<h2>" + esc(hp.name) + " ist dran</h2>" +
+      '<button type="button" class="btn btn-primary" data-action="handover">Los geht\'s</button>';
+  }
+  $("playerCard").hidden = finished || handover;
   $("finishBox").hidden = !finished;
   if (finished){
     var w = state.players[state.winner];
@@ -883,7 +961,7 @@ function renderGame(){
       : esc(state.players[0].name) + " " + state.players[0].timeline.length + " : " +
         state.players[1].timeline.length + " " + esc(state.players[1].name);
     $("finishBox").innerHTML = '<div class="trophy" aria-hidden="true">🏆</div><h2>' +
-      (state.winner === myIndex ? "Du hast gewonnen!" : esc(w.name) + " gewinnt!") +
+      (!state.onePhone && state.winner === myIndex ? "Du hast gewonnen!" : esc(w.name) + " gewinnt!") +
       "</h2><p>" + scoreLine + "</p>";
   }
 
@@ -896,7 +974,7 @@ function renderGame(){
   if (state.phase === "reveal" && state.lastResult){
     var r = state.lastResult, c = r.card;
     var note = r.correct
-      ? (r.player === myIndex ? "Die Karte bleibt in deiner Zeitleiste." :
+      ? (!state.onePhone && r.player === myIndex ? "Die Karte bleibt in deiner Zeitleiste." :
           "Die Karte bleibt in der Zeitleiste von " + esc(state.players[r.player].name) + ".")
       : correctSpotText(state.players[r.player].timeline, c.year) + " Die Karte ist weg.";
     if (state.winner !== null) note += " Damit ist das Ziel erreicht!";
@@ -913,7 +991,9 @@ function renderGame(){
 
   /* Aktionsbereich */
   var aa = $("actionArea"), ah = "";
-  if (state.phase === "loading"){
+  if (state.phase === "handover"){
+    ah = "";
+  } else if (state.phase === "loading"){
     if (state.error){
       ah = '<div class="wait">' + esc(state.error) + "</div>" +
         (isHost ? '<div class="stack"><button type="button" class="btn btn-primary" data-action="retry">Erneut versuchen</button>' +
@@ -923,10 +1003,10 @@ function renderGame(){
       ah = '<div class="wait">Song wird geladen…</div>';
     }
   } else if (state.phase === "guess"){
-    if (state.turn === myIndex){
+    if (state.turn === viewIndex()){
       ah = '<p class="pick-hint">' + (selectedSlot === null
           ? "Tippe unten in deiner Zeitleiste auf die Lücke, in die der Song gehört."
-          : "Ausgewählt: " + esc(slotLabel(state.players[myIndex].timeline, selectedSlot)) + ".") + "</p>" +
+          : "Ausgewählt: " + esc(slotLabel(state.players[viewIndex()].timeline, selectedSlot)) + ".") + "</p>" +
         '<button type="button" class="btn btn-primary" data-action="place"' +
         (selectedSlot === null || sentLock ? " disabled" : "") + ">Song hier einordnen</button>";
     } else {
@@ -934,23 +1014,26 @@ function renderGame(){
     }
     ah += '<button type="button" class="btn btn-ghost" data-action="blacklist">Song nicht mehr spielen</button>';
   } else if (state.phase === "reveal"){
-    if (state.turn === myIndex || isHost){
+    if (state.turn === viewIndex() || isHost){
       ah = '<button type="button" class="btn btn-primary" data-action="next"' + (sentLock ? " disabled" : "") + ">" +
         (state.winner !== null ? "Zum Ergebnis" : "Weiter") + "</button>";
     } else {
       ah = '<div class="wait">Gleich geht es weiter…</div>';
     }
   } else if (finished){
-    var rematchDisabled = sentLock || (!state.solo && isHost && !state.players[1].connected);
+    var rematchDisabled = sentLock || (!state.solo && !state.onePhone && isHost && !state.players[1].connected);
     ah = '<div class="stack"><button type="button" class="btn btn-primary" data-action="rematch"' +
       (rematchDisabled ? " disabled" : "") + ">Revanche</button>" +
       '<button type="button" class="btn btn-ghost" data-action="lobby">Zurück zur Lobby</button></div>' +
       (rematchDisabled && !sentLock ? '<div class="wait">Für die Revanche muss Anaïs wieder verbunden sein.</div>' : "");
   }
   aa.innerHTML = ah;
+  aa.hidden = state.phase === "handover";
 
   /* Zeitleisten: aktive Person zuerst */
   var tlOrder = state.solo ? [0]
+    : state.phase === "handover" ? []
+    : state.onePhone && state.phase !== "finished" ? [state.turn]
     : (state.phase === "finished" ? [0, 1] : [state.turn, 1 - state.turn]);
   $("timelines").innerHTML = tlOrder.map(timelineHtml).join("");
 }
@@ -967,7 +1050,8 @@ function render(){
 }
 function syncAudio(){
   var url = state.secret && state.secret.previewUrl ? state.secret.previewUrl : null;
-  if (state.phase === "lobby" || state.phase === "finished" || state.phase === "loading") url = null;
+  if (state.phase === "lobby" || state.phase === "finished" || state.phase === "loading" ||
+      state.phase === "handover") url = null;
   if (url !== currentAudioUrl){
     currentAudioUrl = url;
     audio.pause();
@@ -1069,7 +1153,11 @@ audio.addEventListener("pause", reflectPlayState);
 audio.addEventListener("ended", function(){ reflectPlayState(); updateProgress(); });
 
 /* ---------- Eingaben ---------- */
-$("startBtn").addEventListener("click", function(){ startGame(false, 0); });
+$("modeLocalBtn").addEventListener("click", function(){ lobbyMode = "local"; render(); });
+$("modeRemoteBtn").addEventListener("click", function(){ lobbyMode = "remote"; render(); });
+$("startBtn").addEventListener("click", function(){
+  startGame(false, 0, lobbyMode === "local");
+});
 $("soloBtn").addEventListener("click", function(){ startGame(true, 0); });
 $("blacklistBtn").addEventListener("click", function(){
   var text = JSON.stringify(blacklist(), null, 1);
@@ -1105,6 +1193,7 @@ $("newRoomBtn").addEventListener("click", function(){
   if (peer) { try { peer.destroy(); } catch (e) {} peer = null; }
   state.phase = "lobby";
   state.solo = false;
+  state.onePhone = false;
   state.turn = 0;
   state.round = 1;
   state.secret = null;
@@ -1138,9 +1227,13 @@ $("joinBtn").addEventListener("click", function(){
 });
 $("timelines").addEventListener("click", function(e){
   var btn = e.target.closest("button[data-slot]");
-  if (!btn || state.phase !== "guess" || state.turn !== myIndex) return;
+  if (!btn || state.phase !== "guess" || state.turn !== viewIndex()) return;
   selectedSlot = Number(btn.getAttribute("data-slot"));
   render();
+});
+$("handoverBox").addEventListener("click", function(e){
+  var btn = e.target.closest("button[data-action='handover']");
+  if (btn && !btn.disabled) executeHandover();
 });
 $("actionArea").addEventListener("click", function(e){
   var btn = e.target.closest("button[data-action]");
@@ -1148,10 +1241,10 @@ $("actionArea").addEventListener("click", function(e){
   var action = btn.getAttribute("data-action");
   if (action === "place"){
     if (selectedSlot === null) return;
-    if (isHost) executePlace(0, selectedSlot);
+    if (isHost) executePlace(state.onePhone ? state.turn : 0, selectedSlot);
     else if (sendToHost({ type: "place", slot: selectedSlot })){ sentLock = true; render(); }
   } else if (action === "next"){
-    if (isHost) executeNext(0);
+    if (isHost) executeNext(state.onePhone ? state.turn : 0);
     else if (sendToHost({ type: "next" })){ sentLock = true; render(); }
   } else if (action === "rematch"){
     if (isHost) executeRematch();
@@ -1188,6 +1281,7 @@ function cleanName(name, fallback){
 }
 function handleGuestMessage(msg){
   if (!msg || typeof msg.type !== "string") return;
+  if (state.onePhone && state.phase !== "lobby") return;
   if (msg.type === "hello" || msg.type === "setName"){
     state.players[1].name = "Anaïs";
     state.players[1].connected = true;
@@ -1427,6 +1521,7 @@ function createGuestPeer(){
 
 /* ---------- Start ---------- */
 (function init(){
+  $("modeRow").hidden = !isHost;
   $("inviteBlock").hidden = !isHost;
   $("joinDetails").hidden = !isHost;
   $("hostActions").hidden = !isHost;
