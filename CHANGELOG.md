@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.5.0 – 2027-01-01
+
+- Anaïs’ Deezer-Playlist („Favorite tracks“, 421 Titel) ins Spiel
+  eingetragen: je Band/Künstler wenn möglich die 2 bekanntesten
+  Titel (250 Künstler ausgewertet, bei nur einem Playlist-Titel der
+  bekannteste weitere Titel ergänzt), Duplikate zur bestehenden
+  Liste entfernt. 405 neue Songs, jetzt **984 Songs** gesamt;
+  978 haben eine vorab aufgelöste iTunes-Preview-URL (alle 405
+  neuen per HTTP verifiziert), die 6 ohne Preview bleiben Fallback
+  wie bisher. 14 ausgewählte Titel ohne iTunes-Preview wurden
+  ausgelassen.
+
 ## 1.4.1 – 2027-01-01
 
 - Kleine Anzeige oben in der Kopfzeile, wie viele Songs in der

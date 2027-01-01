@@ -36,12 +36,15 @@ in `index.html`) und wird beim Start per `fetch` geladen; GitHub Pages
 liefert sie gleich mit aus. Format:
 `{"songs":[{"title","artist","year","previewUrl","artwork"}]}`.
 
-Stand 1.4.1: 579 Songs. Oben in der Kopfzeile steht klein, wie viele
+Stand 1.5.0: 984 Songs. Oben in der Kopfzeile steht klein, wie viele
 Songs in der Auswahl sind (Liste minus vorgemerkte Blacklist-Songs). Die ursprünglichen 339 kuratierten Songs sind
 übernommen, dazu 240 neue: je Band/Künstler aus Markus’ Spotify-
 Playlists (v. a. Liked Songs) wenn möglich die 2 bekanntesten Titel
-(Spotify-Top-Titel), Duplikate entfernt. 573 Songs haben eine vorab
-aufgelöste iTunes-Preview-URL (alle 240 neuen per HTTP verifiziert);
+(Spotify-Top-Titel), Duplikate entfernt. Dazu seit 1.5.0 weitere
+405 Songs aus Anaïs’ Deezer-Playlist „Favorite tracks“ (421 Titel,
+250 Künstler, je wenn möglich die 2 bekanntesten Titel). 978 Songs
+haben eine vorab aufgelöste iTunes-Preview-URL (alle neuen per HTTP
+verifiziert);
 das Spiel braucht zur Laufzeit **keine** iTunes-Suche mehr. Nur die
 6 Songs ohne iTunes-Preview (u. a. „Boulevard of Broken Dreams“,
 „Roller“) würden – erst wenn alle Songs mit Preview durch sind – per
