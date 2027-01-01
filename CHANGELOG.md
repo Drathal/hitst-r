@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.1 – 2027-01-01
+
+- Ziel fest auf 10 Karten gesetzt: Die Ziel-Auswahlknöpfe (5/7/10) sind
+  aus der Lobby entfernt, jedes Spiel startet mit Ziel 10.
+
 ## 1.3.0 – 2026-12-31
 
 - Fix „Song konnte nicht geladen werden“: Die Preview-URLs (und Cover)

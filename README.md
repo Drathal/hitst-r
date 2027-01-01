@@ -21,7 +21,7 @@ Ablaufdatum, kein Badge. Ein Push auf `main` aktualisiert die Seite.)
    in der Lobby – dann den dort angezeigten Link schicken.
 2. Anaïs öffnet den Einladungslink und ist direkt verbunden; ihr
    „bereit“-Status erscheint erst nach der Verbindung.
-3. Markus wählt 5, 7 oder 10 Karten und startet. Beide hören denselben
+3. Markus startet; das Ziel ist fest 10 Karten. Beide hören denselben
    geheimen Songausschnitt direkt im Browser (öffentliche iTunes-Previews,
    kein Streaming-Login) und ordnen das Erscheinungsjahr abwechselnd in
    ihre eigene Zeitleiste ein. Danach: Auflösung, Weiter, Revanche.
@@ -77,4 +77,4 @@ ship.page-Weg mit 7-Tage-Ablauf und werden nicht mehr gebraucht.)
 - Anaïs’ Bereit-Status erst nach Verbindung sichtbar
 - Kein Untertitel, kein Apple-Music-/Deezer-Hinweis, keine direkten
   Erklärtexte an die beiden
-- Songpreviews ohne Login, Ziel 5/7/10 Karten, Revanche
+- Songpreviews ohne Login, festes Ziel 10 Karten ohne Auswahlknopf, Revanche

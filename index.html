@@ -60,12 +60,6 @@
   .invite-row{display:flex;gap:10px}
   .invite-row input{flex:1;min-width:0}
   .hint{color:var(--muted);font-size:14px;line-height:1.45;margin:10px 0 0}
-  .target-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:20px 0 4px}
-  .target-row .lbl{font-size:14px;color:var(--muted)}
-  .segmented{display:inline-flex;background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:4px;gap:4px}
-  .segmented button{border:0;background:transparent;color:var(--muted);border-radius:999px;
-    padding:8px 20px;font-weight:800;font-size:17px;min-height:42px}
-  .segmented button.active{background:var(--yellow);color:#241a00}
   .btn{border:0;border-radius:16px;padding:14px 20px;font-weight:800;font-size:17px;min-height:54px}
   .btn-primary{background:var(--accent);color:#fff;width:100%}
   .btn-primary:not(:disabled):active{transform:translateY(1px)}
@@ -197,15 +191,6 @@
           <p class="hint" id="guestHint">Verbinde mit dem Raum…</p>
         </div>
 
-        <div class="target-row">
-          <span class="lbl">Ziel: Karten in der Zeitleiste</span>
-          <div class="segmented" id="targetSeg" role="group" aria-label="Spielziel">
-            <button type="button" data-target="5">5</button>
-            <button type="button" data-target="7">7</button>
-            <button type="button" data-target="10">10</button>
-          </div>
-        </div>
-
         <div class="stack" id="hostActions">
           <button type="button" class="btn btn-primary" id="startBtn" disabled>Spiel starten</button>
           <button type="button" class="btn btn-ghost" id="soloBtn">Alleine testen</button>
@@ -225,7 +210,7 @@
         <ol>
           <li>Ein geheimer Song läuft als <strong>30-Sekunden-Ausschnitt</strong> – beide können ihn anhören.</li>
           <li>Wer dran ist, ordnet den Song in die <strong>eigene Zeitleiste</strong> ein: früher oder später als die Karten, die schon liegen?</li>
-          <li>Liegt das Erscheinungsjahr richtig, bleibt die Karte. Wer zuerst das <strong>Ziel</strong> erreicht, gewinnt.</li>
+          <li>Liegt das Erscheinungsjahr richtig, bleibt die Karte. Wer zuerst <strong>10 Karten</strong> hat, gewinnt.</li>
         </ol>
       </div>
     </section>
@@ -661,7 +646,7 @@ if (!isHost) {
 
 var state = {
   phase: "lobby",            /* lobby | loading | guess | reveal | finished */
-  target: 7,
+  target: 10,
   solo: false,
   turn: 0,
   round: 1,
@@ -1124,21 +1109,14 @@ function renderLobby(){
       (showState ? '<div class="state"><span class="dot ok"></span>bereit</div>' : "") + "</div>";
   }
   $("seats").innerHTML = seats;
-  var seg = $("targetSeg").children;
-  for (var k = 0; k < seg.length; k++){
-    var active = Number(seg[k].getAttribute("data-target")) === state.target;
-    seg[k].classList.toggle("active", active);
-    seg[k].disabled = !isHost;
-    seg[k].setAttribute("aria-pressed", active);
-  }
   if (isHost){
     var ready = state.players[1].connected;
     $("startBtn").disabled = !ready;
-    $("startBtn").textContent = "Spiel starten · Ziel " + state.target + " Karten";
+    $("startBtn").textContent = "Spiel starten";
     $("soloBtn").disabled = ready;
   } else {
     $("guestHint").textContent = guestConnected
-      ? "Verbunden! Warte, bis Markus das Spiel startet. Ziel: " + state.target + " Karten."
+      ? "Verbunden! Warte, bis Markus das Spiel startet."
       : "Verbinde mit Raum " + roomCode + "…";
   }
 }
@@ -1345,12 +1323,6 @@ audio.addEventListener("pause", reflectPlayState);
 audio.addEventListener("ended", function(){ reflectPlayState(); updateProgress(); });
 
 /* ---------- Eingaben ---------- */
-$("targetSeg").addEventListener("click", function(e){
-  var btn = e.target.closest("button[data-target]");
-  if (!btn || !isHost) return;
-  state.target = Number(btn.getAttribute("data-target"));
-  sync();
-});
 $("startBtn").addEventListener("click", function(){ startGame(false, 0); });
 $("soloBtn").addEventListener("click", function(){ startGame(true, 0); });
 $("copyBtn").addEventListener("click", function(){
