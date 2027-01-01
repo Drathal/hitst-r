@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.2 – 2027-01-01
+
+- Namens-Textfeld aus der Lobby entfernt: Die Namen Markus und Anaïs
+  stehen fest und werden wie bisher an den Spielerplätzen angezeigt.
+
 ## 1.3.1 – 2027-01-01
 
 - Ziel fest auf 10 Karten gesetzt: Die Ziel-Auswahlknöpfe (5/7/10) sind

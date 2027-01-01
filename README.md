@@ -73,7 +73,8 @@ ship.page-Weg mit 7-Tage-Ablauf und werden nicht mehr gebraucht.)
 
 ## Feste Eigenschaften (nicht wieder einbauen)
 
-- Markus fester Host, Anaïs feste zweite Spielerin; kein „Spieler 1/2“
+- Markus fester Host, Anaïs feste zweite Spielerin; kein „Spieler 1/2“,
+  kein Namens-Textfeld in der Lobby
 - Anaïs’ Bereit-Status erst nach Verbindung sichtbar
 - Kein Untertitel, kein Apple-Music-/Deezer-Hinweis, keine direkten
   Erklärtexte an die beiden

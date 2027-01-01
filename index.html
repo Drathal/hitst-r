@@ -47,7 +47,7 @@
   input[type="text"]{width:100%;min-height:50px;background:var(--bg);border:1px solid var(--line);
     border-radius:14px;color:var(--ink);padding:12px 14px;font-size:17px}
   input[readonly]{color:var(--muted);font-size:14px}
-  .seats{display:grid;gap:10px;margin:18px 0}
+  .seats{display:grid;gap:10px;margin:0 0 18px}
   .seat{display:flex;align-items:center;gap:12px;background:var(--panel2);border:1px solid var(--line);
     border-radius:16px;padding:13px 15px;min-height:60px}
   .seat .avatar{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;flex:0 0 auto;
@@ -174,8 +174,6 @@
     <section id="lobbyView">
       <div class="card">
         <h2>Wer spielt mit?</h2>
-        <label class="field" for="nameInput">Dein Name</label>
-        <input type="text" id="nameInput" maxlength="24" autocomplete="off" value="Markus" readonly />
         <div class="seats" id="seats"></div>
 
         <div id="inviteBlock">
@@ -1669,7 +1667,6 @@ function createGuestPeer(){
 
 /* ---------- Start ---------- */
 (function init(){
-  $("nameInput").value = myName();
   $("inviteBlock").hidden = !isHost;
   $("joinDetails").hidden = !isHost;
   $("hostActions").hidden = !isHost;
