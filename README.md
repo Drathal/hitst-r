@@ -10,14 +10,20 @@ Ablaufdatum, kein Badge. Ein Push auf `main` aktualisiert die Seite.)
 
 ## Spielen
 
-In der Lobby wählt Markus den Modus: **„Jeder am eigenen Handy“**
+In der Lobby gibt es zwei unabhängige Auswahlen: **„Gegeneinander“**
+(vorausgewählt) oder **„Koop“** und **„Jeder am eigenen Handy“**
 (vorausgewählt, Ablauf unten) oder **„Zusammen an einem Handy“**.
+Im Koop bauen Markus und Anaïs abwechselnd **eine gemeinsame
+Zeitleiste**: Richtige Platzierung bleibt darin, falsche Karte wird
+verworfen und die andere Person ist dran; bei gemeinsam 10 Karten
+gewinnen beide zusammen („Zusammen geschafft!“), Revanche wie sonst.
 An einem Handy spielen beide abwechselnd auf demselben Gerät, ohne
 Verbindung und ohne Einladungslink: Vor jedem Zug zeigt eine
 Übergabe-Ansicht groß, wer dran ist („Handy weitergeben“); erst nach
 dem Tippen auf „Los geht's“ wird der Song gezogen, und wer dran ist,
-sieht nur die eigene Zeitleiste. Ziel fest 10, „Song nicht mehr
-spielen“ und Revanche wie im Zwei-Handy-Modus.
+sieht nur die eigene Zeitleiste (im Koop die gemeinsame). Ziel fest
+10, „Song nicht mehr spielen“ und Revanche in allen vier
+Kombinationen.
 
 1. Markus öffnet die URL oben, bleibt in der Lobby und kopiert den
    Einladungslink für Anaïs. Seine Host-Raum-ID bleibt im Browser
@@ -45,7 +51,7 @@ in `index.html`) und wird beim Start per `fetch` geladen; GitHub Pages
 liefert sie gleich mit aus. Format:
 `{"songs":[{"title","artist","year","previewUrl","artwork"}]}`.
 
-Stand 1.6.0: 984 Songs. Oben in der Kopfzeile steht klein, wie viele
+Stand 1.7.0: 984 Songs. Oben in der Kopfzeile steht klein, wie viele
 Songs in der Auswahl sind (Liste minus vorgemerkte Blacklist-Songs). Die ursprünglichen 339 kuratierten Songs sind
 übernommen, dazu 240 neue: je Band/Künstler aus Markus’ Spotify-
 Playlists (v. a. Liked Songs) wenn möglich die 2 bekanntesten Titel
@@ -117,5 +123,7 @@ ship.page-Weg mit 7-Tage-Ablauf und werden nicht mehr gebraucht.)
 - Kein Untertitel, kein Apple-Music-/Deezer-Hinweis, keine direkten
   Erklärtexte an die beiden
 - Songpreviews ohne Login, festes Ziel 10 Karten ohne Auswahlknopf, Revanche
-- Moduswahl in der Lobby: zusammen an einem Handy (mit
-  Übergabe-Ansicht vor jedem Zug) oder jeder am eigenen Handy
+- Zwei unabhängige Auswahlen in der Lobby: gegeneinander oder Koop
+  (gemeinsame Zeitleiste, zusammen 10 Karten) und zusammen an einem
+  Handy (mit Übergabe-Ansicht vor jedem Zug) oder jeder am eigenen
+  Handy

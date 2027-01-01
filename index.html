@@ -187,6 +187,10 @@
     <section id="lobbyView">
       <div class="card">
         <h2>Wer spielt mit?</h2>
+        <div class="mode-row" id="gameModeRow" hidden>
+          <button type="button" class="mode-btn selected" id="modeVersusBtn" aria-pressed="true">Gegeneinander</button>
+          <button type="button" class="mode-btn" id="modeCoopBtn" aria-pressed="false">Koop</button>
+        </div>
         <div class="mode-row" id="modeRow" hidden>
           <button type="button" class="mode-btn" id="modeLocalBtn" aria-pressed="false">Zusammen an einem Handy</button>
           <button type="button" class="mode-btn selected" id="modeRemoteBtn" aria-pressed="true">Jeder am eigenen Handy</button>
@@ -223,7 +227,7 @@
 
       <div class="card rules">
         <h3>So geht's</h3>
-        <ol>
+        <ol id="rulesList">
           <li>Ein geheimer Song läuft als <strong>30-Sekunden-Ausschnitt</strong> – beide können ihn anhören.</li>
           <li>Wer dran ist, ordnet den Song in die <strong>eigene Zeitleiste</strong> ein: früher oder später als die Karten, die schon liegen?</li>
           <li>Liegt das Erscheinungsjahr richtig, bleibt die Karte. Wer zuerst <strong>10 Karten</strong> hat, gewinnt.</li>
@@ -344,6 +348,8 @@ var state = {
   target: 10,
   solo: false,
   onePhone: false,           /* beide abwechselnd an einem Handy, mit Übergabe-Ansicht */
+  coop: false,               /* gemeinsam eine Zeitleiste statt gegeneinander */
+  sharedTimeline: [],        /* nur Koop: die gemeinsame Zeitleiste */
   handoverIntro: false,      /* erste Übergabe vor dem ersten Zug */
   turn: 0,
   round: 1,
@@ -414,6 +420,8 @@ var pendingRetry = null;
 var lastSolo = false;
 var lastLocal = false;
 var lobbyMode = "remote";    /* Lobby-Wahl des Hosts: "local" | "remote" */
+var lobbyCoop = false;       /* Lobby-Wahl des Hosts: false = gegeneinander, true = Koop */
+var lastCoop = false;
 var lastStartPlayer = 0;
 var selectedSlot = null;
 var sentLock = false;
@@ -601,6 +609,7 @@ function shuffledDeck(){
 function titlesInUse(){
   var used = {};
   state.players.forEach(function(p){ p.timeline.forEach(function(c){ used[c.title + "|" + c.artist] = true; }); });
+  (state.sharedTimeline || []).forEach(function(c){ used[c.title + "|" + c.artist] = true; });
   if (secretFull) used[secretFull.title + "|" + secretFull.artist] = true;
   return used;
 }
@@ -679,16 +688,18 @@ function sendToHost(msg){
 }
 
 /* ---------- Spielablauf (läuft auf dem Host) ---------- */
-function startGame(solo, startPlayer, local){
+function startGame(solo, startPlayer, local, coop){
   if (!isHost || busy) return;
   if (!songsLoaded){ toast("Songliste lädt noch…"); return; }
   if (!solo && !local && !state.players[1].connected){ toast("Anaïs ist noch nicht da."); return; }
   busy = true;
-  lastSolo = solo; lastStartPlayer = startPlayer; lastLocal = !!local;
+  lastSolo = solo; lastStartPlayer = startPlayer; lastLocal = !!local; lastCoop = !!coop && !solo;
   pendingRetry = "start";
   var gen = ++gameGen;
   state.solo = solo;
   state.onePhone = !!local;
+  state.coop = !!coop && !solo;
+  state.sharedTimeline = [];
   state.handoverIntro = false;
   state.phase = "loading";
   state.error = null;
@@ -707,6 +718,20 @@ function startGame(solo, startPlayer, local){
   drawCard().then(function(first){
     if (gen !== gameGen) { busy = false; return; }
     if (!first) return loadFailed(gen);
+    if (state.coop){
+      state.sharedTimeline = [first];
+      if (state.onePhone){
+        state.phase = "handover";
+        state.handoverIntro = true;
+        state.secret = null;
+        secretFull = null;
+        pendingRetry = null;
+        busy = false;
+        sync();
+        return;
+      }
+      return drawSecret(gen);
+    }
     state.players[0].timeline = [first];
     if (solo) return drawSecret(gen);
     return drawCard().then(function(second){
@@ -756,7 +781,7 @@ function loadFailed(gen){
 }
 function executePlace(player, slot){
   if (!isHost || state.phase !== "guess" || player !== state.turn || !secretFull) return;
-  var timeline = state.players[player].timeline;
+  var timeline = state.coop ? state.sharedTimeline : state.players[player].timeline;
   if (!Number.isInteger(slot) || slot < 0 || slot > timeline.length) return;
   var year = secretFull.year;
   var beforeOk = slot === 0 || timeline[slot - 1].year <= year;
@@ -766,7 +791,7 @@ function executePlace(player, slot){
   state.lastResult = { player: player, correct: correct, slot: slot, card: secretFull };
   state.secret = secretFull; /* ab jetzt darf die Auflösung an beide gehen */
   state.phase = "reveal";
-  if (correct && timeline.length >= state.target) state.winner = player;
+  if (correct && timeline.length >= state.target) state.winner = state.coop ? "coop" : player;
   sync();
 }
 function executeNext(player){
@@ -804,7 +829,7 @@ function executeHandover(){
 function executeRematch(){
   if (!isHost || state.phase !== "finished") return;
   var nextStarter = state.solo ? 0 : 1 - lastStartPlayer;
-  startGame(state.solo, nextStarter, state.onePhone);
+  startGame(state.solo, nextStarter, state.onePhone, state.coop);
 }
 function executeToLobby(){
   if (!isHost) return;
@@ -815,6 +840,8 @@ function executeToLobby(){
   state.phase = "lobby";
   state.solo = false;
   state.onePhone = false;
+  state.coop = lobbyCoop;
+  state.sharedTimeline = [];
   state.secret = null;
   state.lastResult = null;
   state.winner = null;
@@ -825,7 +852,7 @@ function executeToLobby(){
 }
 function executeRetry(){
   if (!isHost || busy || !pendingRetry) return;
-  if (pendingRetry === "start"){ startGame(lastSolo, lastStartPlayer, lastLocal); return; }
+  if (pendingRetry === "start"){ startGame(lastSolo, lastStartPlayer, lastLocal, lastCoop); return; }
   busy = true;
   drawSecret(gameGen);
 }
@@ -851,9 +878,10 @@ function artHtml(card){
     : '<div class="noart" aria-hidden="true">♪</div>';
 }
 function timelineHtml(playerIdx){
-  var p = state.players[playerIdx];
-  var isActive = state.phase === "guess" && state.turn === playerIdx;
-  var mine = viewIndex() === playerIdx;
+  var shared = playerIdx === -1;
+  var p = shared ? { name: "Markus & Anaïs", timeline: state.sharedTimeline } : state.players[playerIdx];
+  var isActive = state.phase === "guess" && (shared || state.turn === playerIdx);
+  var mine = shared ? state.turn === viewIndex() : viewIndex() === playerIdx;
   var html = '<section class="card timeline"><h3>' + esc(p.name) +
     ' <span class="cnt">' + p.timeline.length + " von " + state.target + " Karten</span></h3>";
   html += '<div class="era"><span>FRÜHER</span><span>SPÄTER</span></div>';
@@ -871,7 +899,7 @@ function timelineHtml(playerIdx){
     if (i < p.timeline.length){
       var c = p.timeline[i];
       var fresh = state.phase === "reveal" && state.lastResult && state.lastResult.correct &&
-        state.lastResult.player === playerIdx && state.lastResult.slot === i;
+        (shared || state.lastResult.player === playerIdx) && state.lastResult.slot === i;
       html += '<div class="tl-card' + (fresh ? " fresh" : "") + '">' + artHtml(c) +
         '<div class="yr">' + c.year + '</div><div><div class="ti">' + esc(c.title) +
         '</div><div class="ar">' + esc(c.artist) + "</div></div></div>";
@@ -891,8 +919,20 @@ function renderLobby(){
       (showState ? '<div class="state"><span class="dot ok"></span>bereit</div>' : "") + "</div>";
   }
   $("seats").innerHTML = seats;
+  var coopSel = isHost ? lobbyCoop : state.coop;
+  $("rulesList").innerHTML = coopSel
+    ? '<li>Ein geheimer Song läuft als <strong>30-Sekunden-Ausschnitt</strong> – beide können ihn anhören.</li>' +
+      '<li>Abwechselnd ordnet ihr den Song in eure <strong>gemeinsame Zeitleiste</strong> ein: früher oder später als die Karten, die schon liegen?</li>' +
+      '<li>Liegt das Erscheinungsjahr richtig, bleibt die Karte. Gemeinsam <strong>10 Karten</strong> schaffen – dann habt ihr zusammen gewonnen.</li>'
+    : '<li>Ein geheimer Song läuft als <strong>30-Sekunden-Ausschnitt</strong> – beide können ihn anhören.</li>' +
+      '<li>Wer dran ist, ordnet den Song in die <strong>eigene Zeitleiste</strong> ein: früher oder später als die Karten, die schon liegen?</li>' +
+      '<li>Liegt das Erscheinungsjahr richtig, bleibt die Karte. Wer zuerst <strong>10 Karten</strong> hat, gewinnt.</li>';
   if (isHost){
     var local = lobbyMode === "local";
+    $("modeVersusBtn").classList.toggle("selected", !lobbyCoop);
+    $("modeVersusBtn").setAttribute("aria-pressed", !lobbyCoop);
+    $("modeCoopBtn").classList.toggle("selected", lobbyCoop);
+    $("modeCoopBtn").setAttribute("aria-pressed", lobbyCoop);
     $("modeLocalBtn").classList.toggle("selected", local);
     $("modeLocalBtn").setAttribute("aria-pressed", local);
     $("modeRemoteBtn").classList.toggle("selected", !local);
@@ -914,7 +954,11 @@ function renderGame(){
   var sb = $("scoreboard");
   sb.className = "scoreboard" + (state.solo ? " solo" : "");
   var order = state.solo ? [0] : [0, 1];
-  sb.innerHTML = order.map(function(i){
+  if (state.coop){
+    sb.className = "scoreboard solo";
+    sb.innerHTML = '<div class="score active"><div class="nm">Markus &amp; Anaïs</div>' +
+      '<div class="ct"><b>' + state.sharedTimeline.length + "</b> / " + state.target + " Karten</div></div>";
+  } else sb.innerHTML = order.map(function(i){
     var p = state.players[i];
     var active = (state.phase === "guess" || state.phase === "reveal") && state.turn === i;
     return '<div class="score' + (active ? " active" : "") + '"><div class="nm">' + esc(p.name) +
@@ -933,7 +977,8 @@ function renderGame(){
     banner.innerHTML = state.onePhone
       ? esc(state.players[state.turn].name) + " ist dran"
       : state.turn === myIndex
-      ? 'Du bist dran<span class="sub">Hör dir den Ausschnitt an und ordne den Song in deine Zeitleiste ein.</span>'
+      ? 'Du bist dran<span class="sub">Hör dir den Ausschnitt an und ordne den Song in ' +
+        (state.coop ? "eure gemeinsame Zeitleiste" : "deine Zeitleiste") + " ein.</span>"
       : esc(state.players[state.turn].name) + ' ist dran<span class="sub">Hör mit und schau zu, wo der Song landet.</span>';
   } else if (state.phase === "reveal"){
     banner.textContent = "Auflösung";
@@ -955,14 +1000,19 @@ function renderGame(){
   $("playerCard").hidden = finished || handover;
   $("finishBox").hidden = !finished;
   if (finished){
-    var w = state.players[state.winner];
-    var scoreLine = state.solo
-      ? w.timeline.length + " Karten in deiner Zeitleiste."
-      : esc(state.players[0].name) + " " + state.players[0].timeline.length + " : " +
-        state.players[1].timeline.length + " " + esc(state.players[1].name);
-    $("finishBox").innerHTML = '<div class="trophy" aria-hidden="true">🏆</div><h2>' +
-      (!state.onePhone && state.winner === myIndex ? "Du hast gewonnen!" : esc(w.name) + " gewinnt!") +
-      "</h2><p>" + scoreLine + "</p>";
+    if (state.coop){
+      $("finishBox").innerHTML = '<div class="trophy" aria-hidden="true">🏆</div><h2>Zusammen geschafft!</h2>' +
+        "<p>" + state.sharedTimeline.length + " Karten in eurer gemeinsamen Zeitleiste.</p>";
+    } else {
+      var w = state.players[state.winner];
+      var scoreLine = state.solo
+        ? w.timeline.length + " Karten in deiner Zeitleiste."
+        : esc(state.players[0].name) + " " + state.players[0].timeline.length + " : " +
+          state.players[1].timeline.length + " " + esc(state.players[1].name);
+      $("finishBox").innerHTML = '<div class="trophy" aria-hidden="true">🏆</div><h2>' +
+        (!state.onePhone && state.winner === myIndex ? "Du hast gewonnen!" : esc(w.name) + " gewinnt!") +
+        "</h2><p>" + scoreLine + "</p>";
+    }
   }
 
   $("secretLabel").textContent =
@@ -974,9 +1024,10 @@ function renderGame(){
   if (state.phase === "reveal" && state.lastResult){
     var r = state.lastResult, c = r.card;
     var note = r.correct
-      ? (!state.onePhone && r.player === myIndex ? "Die Karte bleibt in deiner Zeitleiste." :
-          "Die Karte bleibt in der Zeitleiste von " + esc(state.players[r.player].name) + ".")
-      : correctSpotText(state.players[r.player].timeline, c.year) + " Die Karte ist weg.";
+      ? (state.coop ? "Die Karte bleibt in eurer gemeinsamen Zeitleiste."
+        : !state.onePhone && r.player === myIndex ? "Die Karte bleibt in deiner Zeitleiste."
+        : "Die Karte bleibt in der Zeitleiste von " + esc(state.players[r.player].name) + ".")
+      : correctSpotText(state.coop ? state.sharedTimeline : state.players[r.player].timeline, c.year) + " Die Karte ist weg.";
     if (state.winner !== null) note += " Damit ist das Ziel erreicht!";
     rb.innerHTML =
       '<div class="verdict ' + (r.correct ? "good" : "bad") + '">' +
@@ -1005,8 +1056,8 @@ function renderGame(){
   } else if (state.phase === "guess"){
     if (state.turn === viewIndex()){
       ah = '<p class="pick-hint">' + (selectedSlot === null
-          ? "Tippe unten in deiner Zeitleiste auf die Lücke, in die der Song gehört."
-          : "Ausgewählt: " + esc(slotLabel(state.players[viewIndex()].timeline, selectedSlot)) + ".") + "</p>" +
+          ? "Tippe unten in " + (state.coop ? "eurer gemeinsamen Zeitleiste" : "deiner Zeitleiste") + " auf die Lücke, in die der Song gehört."
+          : "Ausgewählt: " + esc(slotLabel(state.coop ? state.sharedTimeline : state.players[viewIndex()].timeline, selectedSlot)) + ".") + "</p>" +
         '<button type="button" class="btn btn-primary" data-action="place"' +
         (selectedSlot === null || sentLock ? " disabled" : "") + ">Song hier einordnen</button>";
     } else {
@@ -1031,8 +1082,9 @@ function renderGame(){
   aa.hidden = state.phase === "handover";
 
   /* Zeitleisten: aktive Person zuerst */
-  var tlOrder = state.solo ? [0]
-    : state.phase === "handover" ? []
+  var tlOrder = state.phase === "handover" ? []
+    : state.coop ? [-1]
+    : state.solo ? [0]
     : state.onePhone && state.phase !== "finished" ? [state.turn]
     : (state.phase === "finished" ? [0, 1] : [state.turn, 1 - state.turn]);
   $("timelines").innerHTML = tlOrder.map(timelineHtml).join("");
@@ -1153,10 +1205,12 @@ audio.addEventListener("pause", reflectPlayState);
 audio.addEventListener("ended", function(){ reflectPlayState(); updateProgress(); });
 
 /* ---------- Eingaben ---------- */
+$("modeVersusBtn").addEventListener("click", function(){ lobbyCoop = false; state.coop = false; sync(); });
+$("modeCoopBtn").addEventListener("click", function(){ lobbyCoop = true; state.coop = true; sync(); });
 $("modeLocalBtn").addEventListener("click", function(){ lobbyMode = "local"; render(); });
 $("modeRemoteBtn").addEventListener("click", function(){ lobbyMode = "remote"; render(); });
 $("startBtn").addEventListener("click", function(){
-  startGame(false, 0, lobbyMode === "local");
+  startGame(false, 0, lobbyMode === "local", lobbyCoop);
 });
 $("soloBtn").addEventListener("click", function(){ startGame(true, 0); });
 $("blacklistBtn").addEventListener("click", function(){
@@ -1194,6 +1248,8 @@ $("newRoomBtn").addEventListener("click", function(){
   state.phase = "lobby";
   state.solo = false;
   state.onePhone = false;
+  state.coop = lobbyCoop;
+  state.sharedTimeline = [];
   state.turn = 0;
   state.round = 1;
   state.secret = null;
@@ -1522,6 +1578,7 @@ function createGuestPeer(){
 /* ---------- Start ---------- */
 (function init(){
   $("modeRow").hidden = !isHost;
+  $("gameModeRow").hidden = !isHost;
   $("inviteBlock").hidden = !isHost;
   $("joinDetails").hidden = !isHost;
   $("hostActions").hidden = !isHost;

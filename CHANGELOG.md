@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.7.0 – 2027-01-01
+
+- Koop-Modus: In der Lobby gibt es jetzt zwei unabhängige Auswahlen –
+  **„Gegeneinander“** (vorausgewählt, unverändert) oder **„Koop“**
+  und wie bisher **„Zusammen an einem Handy“** oder **„Jeder am
+  eigenen Handy“** (vorausgewählt). Im Koop bauen Markus und Anaïs
+  abwechselnd eine gemeinsame Zeitleiste (eine gemeinsame Startkarte):
+  Richtige Platzierung bleibt darin, falsche Karte wird verworfen und
+  die andere Person ist dran. Bei gemeinsam 10 Karten gewinnen beide
+  zusammen („Zusammen geschafft!“), Revanche behält Modus und Ort.
+  Funktioniert lokal mit Übergabe-Ansicht und verteilt über den
+  Einladungslink (Anaïs bekommt in der Ratephase weiter nur die
+  Preview-URL). „Song nicht mehr spielen“, Song-Anzahl oben und
+  Ziel fest 10 in allen vier Kombinationen.
+
 ## 1.6.0 – 2027-01-01
 
 - Ein-Handy-Modus: In der Lobby wählt Markus zwischen
