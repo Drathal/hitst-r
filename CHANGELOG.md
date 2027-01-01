@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.4.0 – 2027-01-01
+
+- Songliste erweitert und ausgelagert: Sie steht jetzt als eigene
+  `songs.json` daneben (nicht mehr inline in `index.html`) und wird
+  per `fetch` geladen. 579 Songs gesamt: die 339 kuratierten plus
+  240 neue – je Band/Künstler aus Markus’ Spotify-Playlists wenn
+  möglich die 2 bekanntesten Titel (133 Künstler ausgewertet,
+  Duplikate entfernt). Preview-URLs/Cover der neuen Titel sind vorab
+  aufgelöst und alle 240 per HTTP verifiziert; 573 von 579 Songs
+  haben eine Preview, die 6 ohne bleiben Fallback wie bisher.
+  Start-/Solo-Knöpfe sind erst aktiv, wenn `songs.json` geladen ist;
+  bei Ladefehler gibt es ein Banner mit „Erneut versuchen“.
+- Neuer Knopf „Song nicht mehr spielen“ in der Ratephase (beide
+  Spieler): Der aktuelle geheime Song wird sofort ersetzt und
+  dauerhaft ausgeschlossen (Blacklist im `localStorage` des
+  Host-Geräts, Schlüssel `fucking-hitstar-blacklist`). In der Lobby
+  kopiert „Vorgemerkte Songs kopieren“ die Liste als JSON, damit
+  Lilly die Titel später aus `songs.json` entfernen kann
+  (Details im README).
+- `resolve-previews.js` arbeitet jetzt auf `songs.json` statt auf
+  dem Inline-Array in `index.html`.
+
 ## 1.3.2 – 2027-01-01
 
 - Namens-Textfeld aus der Lobby entfernt: Die Namen Markus und Anaïs

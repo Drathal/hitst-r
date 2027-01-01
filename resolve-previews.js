@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /*
- * Löst für alle kuratierten Songs in index.html die iTunes-Preview-URL
- * (und das Cover) vorab auf und bettet sie als 4./5. Element in die
- * SONGS-Einträge ein: [Titel, Artist, Jahr, PreviewUrl, ArtworkUrl].
- * Dadurch muss das Spiel zur Laufzeit keine iTunes-Suche mehr machen.
+ * Löst für alle Songs in songs.json die iTunes-Preview-URL (und das
+ * Cover) vorab auf und schreibt sie als previewUrl/artwork in die
+ * Einträge: {title, artist, year, previewUrl, artwork}. Dadurch muss
+ * das Spiel zur Laufzeit keine iTunes-Suche mehr machen.
  *
  * Aufruf:  node resolve-previews.js [--force]
  *   Ohne --force werden nur Einträge ohne Preview neu aufgelöst,
@@ -14,7 +14,7 @@
 const fs = require("fs");
 const path = require("path");
 
-const FILE = path.join(__dirname, "index.html");
+const FILE = path.join(__dirname, "songs.json");
 const FORCE = process.argv.includes("--force");
 
 function normalize(s) {
@@ -25,7 +25,7 @@ function normalize(s) {
 function mainTitle(title) {
   return normalize(String(title).replace(/\([^)]*\)/g, " ").replace(/\[[^\]]*\]/g, " "));
 }
-/* Gleiche Match-Logik wie matchTrack() in index.html. */
+/* Gleiche Match-Logik wie matchTrack() in index.html; Song als [Titel, Artist, Jahr]. */
 function matchTrack(song, results) {
   const wantTitle = mainTitle(song[0]);
   const wantArtist = normalize(String(song[1]).split(/\s+(?:feat\.?|ft\.?)\s+/i)[0]);
@@ -93,10 +93,8 @@ async function resolveSong(song) {
 }
 
 async function main() {
-  const html = fs.readFileSync(FILE, "utf8");
-  const m = html.match(/var SONGS = \[([\s\S]*?)\n\];/);
-  if (!m) throw new Error("SONGS-Array nicht gefunden");
-  const SONGS = eval("[" + m[1] + "]");
+  const data = JSON.parse(fs.readFileSync(FILE, "utf8"));
+  const SONGS = (data.songs || []).map((s) => [s.title, s.artist, s.year, s.previewUrl || null, s.artwork || null]);
   console.log("Songs gesamt:", SONGS.length);
 
   const todo = SONGS.map((s, i) => i).filter((i) => FORCE || !SONGS[i][3]);
@@ -137,21 +135,14 @@ async function main() {
     missing.forEach((x) => console.log("  -", x));
   }
 
-  /* SONGS-Block neu schreiben: ein Eintrag pro Zeile, Dekaden-Kommentare. */
-  const lines = [];
-  let decade = null;
-  for (const s of SONGS) {
-    const d = Math.floor(s[2] / 10) * 10;
-    if (d !== decade) { decade = d; lines.push("  /* " + d + "er */"); }
-    const parts = [JSON.stringify(s[0]), JSON.stringify(s[1]), String(s[2])];
-    if (s[3]) parts.push(JSON.stringify(s[3]));
-    if (s[3] && s[4]) parts.push(JSON.stringify(s[4]));
-    lines.push("  [" + parts.join(",") + "],");
-  }
-  lines[lines.length - 1] = lines[lines.length - 1].replace(/,$/, "");
-  const block = "var SONGS = [\n" + lines.join("\n") + "\n];";
-  fs.writeFileSync(FILE, html.replace(m[0], block));
-  console.log("index.html aktualisiert.");
+  const songs = SONGS.map((s) => {
+    const o = { title: s[0], artist: s[1], year: s[2] };
+    if (s[3]) o.previewUrl = s[3];
+    if (s[3] && s[4]) o.artwork = s[4];
+    return o;
+  });
+  fs.writeFileSync(FILE, JSON.stringify({ songs }, null, 1) + "\n");
+  console.log("songs.json aktualisiert.");
 }
 
 main().catch((e) => { console.error(e); process.exit(1); });

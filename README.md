@@ -29,18 +29,42 @@ Ablaufdatum, kein Badge. Ein Push auf `main` aktualisiert die Seite.)
 Markus muss seine Lobby geöffnet lassen: Die Verbindung läuft per
 PeerJS/WebRTC direkt zwischen den beiden Browsern.
 
-## Song-Previews
+## Songliste und Previews
 
-Die Preview-URLs (und Cover) von 333 der 339 kuratierten Songs sind
-vorab aufgelöst und in `index.html` eingebettet
-(`[Titel, Artist, Jahr, PreviewUrl, ArtworkUrl]`). Das Spiel braucht
-zur Laufzeit **keine** iTunes-Suche mehr; Startkarten und geheimer Song
-kommen sofort und ohne Netz-Abhängigkeit von der Search-API. Nur die
+Die Songliste steht als eigene Datei `songs.json` daneben (nicht inline
+in `index.html`) und wird beim Start per `fetch` geladen; GitHub Pages
+liefert sie gleich mit aus. Format:
+`{"songs":[{"title","artist","year","previewUrl","artwork"}]}`.
+
+Stand 1.4.0: 579 Songs. Die ursprünglichen 339 kuratierten Songs sind
+übernommen, dazu 240 neue: je Band/Künstler aus Markus’ Spotify-
+Playlists (v. a. Liked Songs) wenn möglich die 2 bekanntesten Titel
+(Spotify-Top-Titel), Duplikate entfernt. 573 Songs haben eine vorab
+aufgelöste iTunes-Preview-URL (alle 240 neuen per HTTP verifiziert);
+das Spiel braucht zur Laufzeit **keine** iTunes-Suche mehr. Nur die
 6 Songs ohne iTunes-Preview (u. a. „Boulevard of Broken Dreams“,
-„Roller“) würden – erst wenn alle eingebetteten durch sind – per
+„Roller“) würden – erst wenn alle Songs mit Preview durch sind – per
 Fallback-Suche (fetch mit Retries, JSONP als letzter Ausweg) versucht.
 Lädt eine Preview-URL im Browser einmal nicht, zieht der Host
 automatisch einen Ersatz-Song (max. 3 pro Runde).
+
+## Songs vormerken („Song nicht mehr spielen“)
+
+In der Ratephase gibt es den Knopf **„Song nicht mehr spielen“**
+(beide Spieler dürfen ihn drücken; Anaïs’ Druck geht an den Host).
+Der aktuelle geheime Song wird sofort durch einen Ersatz-Song ersetzt
+und dauerhaft ausgeschlossen: Er steht danach in der Blacklist im
+`localStorage` des Host-Geräts (Schlüssel
+`fucking-hitstar-blacklist`, Einträge mit `title`, `artist`, `year`,
+`previewUrl`, `markedAt`) und wird bei keinem künftigen Spiel mehr
+gezogen.
+
+So liest Lilly die vorgemerkten Songs aus, um sie aus `songs.json` zu
+entfernen: Markus tippt in der Lobby auf **„Vorgemerkte Songs
+kopieren“** (Knopf erscheint nur, wenn die Liste nicht leer ist) und
+schickt die kopierte JSON-Liste an Lilly. Alternativ in der
+Browser-Konsole auf dem Host-Gerät: `hitstarBlacklist()` oder
+`localStorage.getItem("fucking-hitstar-blacklist")`.
 
 Neu auflösen (z. B. nach Songlisten-Änderungen):
 
@@ -64,9 +88,10 @@ ship.page-Weg mit 7-Tage-Ablauf und werden nicht mehr gebraucht.)
 
 ## Dateien
 
-- `index.html` – das komplette Spiel (eine Datei, keine Build-Schritte)
-- `resolve-previews.js` – löst iTunes-Preview-URLs vorab auf und bettet
-  sie in `index.html` ein
+- `index.html` – das Spiel (lädt `songs.json` per fetch, keine Build-Schritte)
+- `songs.json` – Songliste mit Preview-URLs und Covern
+- `resolve-previews.js` – löst iTunes-Preview-URLs vorab auf und schreibt
+  sie in `songs.json`
 - `CHANGELOG.md` – Versions-/Änderungsnotizen
 - `deploy.sh` / `deploy.py` / `last-deploy.json` – alter ship.page-Deploy
   (Legacy, nicht mehr nötig)
