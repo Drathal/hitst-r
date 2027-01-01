@@ -38,6 +38,7 @@
   .pill{display:inline-flex;align-items:center;gap:7px;background:var(--panel);border:1px solid var(--line);
     border-radius:999px;padding:7px 12px;font-size:13px;color:var(--muted);min-height:36px}
   .pill strong{color:var(--ink);letter-spacing:.12em}
+  .pill.song-count{font-size:12px;padding:5px 10px;min-height:30px}
   .dot{width:9px;height:9px;border-radius:50%;background:var(--yellow);flex:0 0 auto}
   .dot.ok{background:var(--teal)} .dot.bad{background:var(--red)}
   .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:20px;margin-bottom:16px}
@@ -165,6 +166,7 @@
     <div class="head-pills">
       <span class="pill"><span class="dot" id="statusDot"></span><span id="statusText">Verbinde…</span></span>
       <span class="pill" id="roomPill" hidden>Raum <strong id="roomCodeHead"></strong></span>
+      <span class="pill song-count" id="songCountPill" hidden><span id="songCountText"></span></span>
     </div>
   </header>
 
@@ -267,6 +269,8 @@ function loadSongs(attempt){
       .map(function(s){ return [s.title, s.artist, s.year, s.previewUrl || null, s.artwork || null]; });
     if (!SONGS.length) throw new Error("leer");
     songsLoaded = true;
+    updateSongCount();
+    broadcast();
     render();
   }).catch(function(){
     if (attempt < 2){
@@ -328,6 +332,7 @@ var state = {
     { name: "Markus", connected: true,  timeline: [] },
     { name: "Anaïs", connected: false, timeline: [] }
   ],
+  songCount: null,           /* verfügbare Songs (Liste minus Blacklist), Host setzt, Gast zeigt */
   secret: null,              /* Ratephase: nur {previewUrl}; Auflösung: volle Karte */
   lastResult: null,          /* {player, correct, slot, card} */
   winner: null,
@@ -357,6 +362,32 @@ function isBlacklisted(song){
   return blacklist().some(function(x){ return blacklistKey(x.title, x.artist) === key; });
 }
 window.hitstarBlacklist = blacklist;
+/* Kleine Anzeige oben: wie viele Songs in der Auswahl sind
+   (geladene Liste minus vorgemerkte Blacklist-Songs). Der Host
+   rechnet und schickt die Zahl im Spielstand an Anaïs mit, damit
+   beide dieselbe Zahl sehen. */
+function availableSongCount(){
+  var blocked = {};
+  blacklist().forEach(function(x){ blocked[blacklistKey(x.title, x.artist)] = true; });
+  return SONGS.filter(function(s){ return !blocked[blacklistKey(s[0], s[1])]; }).length;
+}
+function updateSongCount(){
+  var pill = $("songCountPill");
+  if (!pill) return;
+  var n = null;
+  if (isHost){
+    if (!songsLoaded){ pill.hidden = true; return; }
+    n = availableSongCount();
+    state.songCount = n;
+  } else if (typeof state.songCount === "number"){
+    n = state.songCount;
+  } else if (songsLoaded){
+    n = availableSongCount();
+  }
+  if (n === null){ pill.hidden = true; return; }
+  $("songCountText").textContent = n + " Songs";
+  pill.hidden = false;
+}
 var secretReplacements = 0; /* Ersatz-Songs pro Runde bei Ladefehlern */
 var busy = false;
 var gameGen = 0;
@@ -924,6 +955,7 @@ function renderGame(){
   $("timelines").innerHTML = tlOrder.map(timelineHtml).join("");
 }
 function render(){
+  updateSongCount();
   var key = state.phase + "|" + state.turn + "|" + state.round + "|" +
     (state.secret ? state.secret.previewUrl : "") + "|" + state.winner;
   if (key !== lastRenderKey){ selectedSlot = null; sentLock = false; lastRenderKey = key; }
@@ -1019,6 +1051,7 @@ function executeBlacklist(url){
     try { localStorage.setItem(BLACKLIST_KEY, JSON.stringify(list)); } catch (e) {}
   }
   deck = deck.filter(function(i){ return !isBlacklisted(SONGS[i]); });
+  updateSongCount();
   busy = true;
   pendingRetry = "next";
   toast("Song vorgemerkt");

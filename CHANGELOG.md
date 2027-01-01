@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.4.1 – 2027-01-01
+
+- Kleine Anzeige oben in der Kopfzeile, wie viele Songs in der
+  Auswahl sind (z. B. „579 Songs“): geladene `songs.json` minus
+  vorgemerkte Blacklist-Songs. Aktualisiert sich nach dem Laden der
+  Liste und nach jeder Blacklist-Änderung; der Host schickt die Zahl
+  im Spielstand an Anaïs mit, damit beide dieselbe sehen.
+
 ## 1.4.0 – 2027-01-01
 
 - Songliste erweitert und ausgelagert: Sie steht jetzt als eigene
