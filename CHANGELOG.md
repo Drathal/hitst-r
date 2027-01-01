@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.7.1 – 2027-01-02
+
+- Anzeigen pro Modus-Kombination bereinigt, sodass nur das dasteht,
+  was man dort braucht: An einem Handy und im Solo-Test keine
+  Verbindungs-Statuspille und keine Raumpille mehr (und keine
+  Verbindungs-Banner); der Raumcode steht beim Host nur noch in der
+  Lobby, beim Gast gar nicht. Lobby-Plätze ohne „Host“/„Du“-Rollen;
+  „bereit“ nur noch, wenn Anaïs wirklich verbunden ist (Host-Sicht).
+  „Alleine testen“ nur noch verteilt und gegeneinander und nur,
+  solange Anaïs nicht verbunden ist. Im Spiel: kein
+  Verbindungs-Punkt im Punktestand, Karten-Zähler nur noch im
+  Punktestand statt zusätzlich über jeder Zeitleiste, Punktestand
+  auf der Ergebnis-Ansicht weg (Ergebnis steht in der Finish-Karte),
+  Zug-Banner ohne Unterzeilen, Aktionsbereich ohne doppelte
+  Hinweise/Warte-Texte und ganz weg, wenn er leer wäre. Ziel fest 10,
+  Song-Anzahl oben und „Song nicht mehr spielen“ wie bisher.
+
 ## 1.7.0 – 2027-01-01
 
 - Koop-Modus: In der Lobby gibt es jetzt zwei unabhängige Auswahlen –

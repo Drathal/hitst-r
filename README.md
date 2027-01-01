@@ -51,7 +51,7 @@ in `index.html`) und wird beim Start per `fetch` geladen; GitHub Pages
 liefert sie gleich mit aus. Format:
 `{"songs":[{"title","artist","year","previewUrl","artwork"}]}`.
 
-Stand 1.7.0: 984 Songs. Oben in der Kopfzeile steht klein, wie viele
+Stand 1.7.1: 984 Songs. Oben in der Kopfzeile steht klein, wie viele
 Songs in der Auswahl sind (Liste minus vorgemerkte Blacklist-Songs). Die ursprünglichen 339 kuratierten Songs sind
 übernommen, dazu 240 neue: je Band/Künstler aus Markus’ Spotify-
 Playlists (v. a. Liked Songs) wenn möglich die 2 bekanntesten Titel
@@ -127,3 +127,7 @@ ship.page-Weg mit 7-Tage-Ablauf und werden nicht mehr gebraucht.)
   (gemeinsame Zeitleiste, zusammen 10 Karten) und zusammen an einem
   Handy (mit Übergabe-Ansicht vor jedem Zug) oder jeder am eigenen
   Handy
+- Anzeigen nur, wo sie zählen: lokal/Solo keine Verbindungs- und
+  Raumanzeigen, Raumcode nur in der Host-Lobby, „bereit“ nur bei
+  verbundener Anaïs, „Alleine testen“ nur verteilt/gegeneinander
+  ohne Anaïs

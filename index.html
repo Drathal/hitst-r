@@ -56,7 +56,6 @@
   .seat.p0 .avatar{background:var(--accent);color:#fff}
   .seat.p1 .avatar{background:var(--yellow)}
   .seat .who{font-weight:700;font-size:17px;overflow-wrap:anywhere}
-  .seat .role{color:var(--muted);font-size:13px}
   .seat .state{margin-left:auto;font-size:13px;color:var(--muted);display:flex;align-items:center;gap:7px;flex:0 0 auto}
   .invite-row{display:flex;gap:10px}
   .invite-row input{flex:1;min-width:0}
@@ -100,7 +99,6 @@
   .score .ct b{color:var(--yellow);font-size:18px}
   #turnBanner{text-align:center;font-family:"Bricolage Grotesque",system-ui,sans-serif;font-weight:800;
     font-size:clamp(21px,5.4vw,28px);margin:6px 0 16px}
-  #turnBanner .sub{display:block;font-family:system-ui,sans-serif;font-weight:400;font-size:15px;color:var(--muted);margin-top:5px}
   .player-card{text-align:center;padding:24px 20px 20px}
   .disc{width:158px;height:158px;border-radius:50%;margin:2px auto 14px;position:relative;
     background:repeating-radial-gradient(circle,#090710 0 4px,#241d33 4px 7px);
@@ -134,10 +132,8 @@
   #actionArea{position:sticky;bottom:calc(10px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
     z-index:5;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:16px}
   #actionArea .wait{text-align:center;color:var(--muted);font-size:16px;padding:8px 4px}
-  #actionArea .pick-hint{text-align:center;color:var(--muted);font-size:15px;margin:0 0 10px}
   .timeline{margin-bottom:18px}
   .timeline h3{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
-  .timeline h3 .cnt{color:var(--muted);font-size:14px;font-family:system-ui,sans-serif;font-weight:400}
   .tl-card{display:flex;align-items:center;gap:13px;background:var(--panel2);border:1px solid var(--line);
     border-radius:15px;padding:10px 14px 10px 10px}
   .tl-card img,.tl-card .noart{width:50px;height:50px;border-radius:9px;object-fit:cover;flex:0 0 auto;background:var(--bg)}
@@ -175,7 +171,7 @@
     <div class="mini-disc" aria-hidden="true"></div>
     <h1>Fucking Hitst<span class="star">ä</span>r</h1>
     <div class="head-pills">
-      <span class="pill"><span class="dot" id="statusDot"></span><span id="statusText">Verbinde…</span></span>
+      <span class="pill" id="statusPill"><span class="dot" id="statusDot"></span><span id="statusText">Verbinde…</span></span>
       <span class="pill" id="roomPill" hidden>Raum <strong id="roomCodeHead"></strong></span>
       <span class="pill song-count" id="songCountPill" hidden><span id="songCountText"></span></span>
     </div>
@@ -471,9 +467,22 @@ function inviteUrl(){
   return base + "?room=" + roomCode;
 }
 function refreshRoomUi(){
-  $("roomPill").hidden = false;
   $("roomCodeHead").textContent = roomCode;
   if (isHost) $("inviteLink").value = inviteUrl();
+  updateHeaderVisibility();
+}
+/* Nur anzeigen, was der Modus braucht: An einem Handy und im Solo-Test
+   gibt es keine Verbindung und keinen Raum, also keine Status- und keine
+   Raumpille. Der Gast braucht den Raumcode nicht (er ist über den Link
+   da), und beim Host ist der Code nur in der Lobby relevant. */
+function localContext(){
+  return isHost && (state.onePhone || state.solo ||
+    (state.phase === "lobby" && lobbyMode === "local"));
+}
+function updateHeaderVisibility(){
+  var local = localContext();
+  $("statusPill").hidden = local;
+  $("roomPill").hidden = !isHost || local || state.phase !== "lobby";
 }
 
 /* ---------- Songausschnitte: eingebettete iTunes-Previews, Suche nur als Fallback ---------- */
@@ -882,8 +891,7 @@ function timelineHtml(playerIdx){
   var p = shared ? { name: "Markus & Anaïs", timeline: state.sharedTimeline } : state.players[playerIdx];
   var isActive = state.phase === "guess" && (shared || state.turn === playerIdx);
   var mine = shared ? state.turn === viewIndex() : viewIndex() === playerIdx;
-  var html = '<section class="card timeline"><h3>' + esc(p.name) +
-    ' <span class="cnt">' + p.timeline.length + " von " + state.target + " Karten</span></h3>";
+  var html = '<section class="card timeline"><h3>' + esc(p.name) + "</h3>";
   html += '<div class="era"><span>FRÜHER</span><span>SPÄTER</span></div>';
   for (var i = 0; i <= p.timeline.length; i++){
     if (isActive){
@@ -911,11 +919,9 @@ function renderLobby(){
   var seats = "";
   for (var i = 0; i < 2; i++){
     var p = state.players[i];
-    var showState = i === 0 || p.connected || (isHost && lobbyMode === "local");
+    var showState = isHost && i === 1 && p.connected && lobbyMode !== "local";
     seats += '<div class="seat p' + i + '"><div class="avatar">' + esc(p.name.charAt(0)) + "</div><div>" +
-      '<div class="who">' + esc(p.name) + "</div>" +
-      '<div class="role">' + (i === 0 ? "Host" : "") +
-      (i === myIndex ? (i === 0 ? " · Du" : "Du") : "") + "</div></div>" +
+      '<div class="who">' + esc(p.name) + "</div></div>" +
       (showState ? '<div class="state"><span class="dot ok"></span>bereit</div>' : "") + "</div>";
   }
   $("seats").innerHTML = seats;
@@ -939,10 +945,10 @@ function renderLobby(){
     $("modeRemoteBtn").setAttribute("aria-pressed", !local);
     $("inviteBlock").hidden = local;
     $("joinDetails").hidden = local;
-    $("soloBtn").hidden = local;
+    $("soloBtn").hidden = local || lobbyCoop || state.players[1].connected;
     $("startBtn").disabled = !(songsLoaded && (local || state.players[1].connected));
     $("startBtn").textContent = "Spiel starten";
-    $("soloBtn").disabled = state.players[1].connected || !songsLoaded;
+    $("soloBtn").disabled = !songsLoaded;
     $("blacklistBtn").hidden = blacklist().length === 0;
   } else {
     $("guestHint").textContent = guestConnected
@@ -952,6 +958,7 @@ function renderLobby(){
 }
 function renderGame(){
   var sb = $("scoreboard");
+  sb.hidden = state.phase === "finished";
   sb.className = "scoreboard" + (state.solo ? " solo" : "");
   var order = state.solo ? [0] : [0, 1];
   if (state.coop){
@@ -963,23 +970,18 @@ function renderGame(){
     var active = (state.phase === "guess" || state.phase === "reveal") && state.turn === i;
     return '<div class="score' + (active ? " active" : "") + '"><div class="nm">' + esc(p.name) +
       (!state.onePhone && i === myIndex ? ' <span style="color:var(--muted);font-weight:400;font-size:13px">(Du)</span>' : "") +
-      (p.connected && !state.solo && !state.onePhone ? ' <span class="dot ok" title="verbunden"></span>' : "") +
       '</div><div class="ct"><b>' + p.timeline.length + "</b> / " + state.target + " Karten</div></div>";
   }).join("");
 
   var banner = $("turnBanner");
   if (state.phase === "loading"){
-    banner.innerHTML = state.error ? "Da klemmt was" : "Einen Moment…" +
-      '<span class="sub">Der nächste Song wird geladen.</span>';
+    banner.textContent = state.error ? "Da klemmt was" : "Einen Moment…";
   } else if (state.phase === "handover"){
     banner.textContent = "";
   } else if (state.phase === "guess"){
-    banner.innerHTML = state.onePhone
-      ? esc(state.players[state.turn].name) + " ist dran"
-      : state.turn === myIndex
-      ? 'Du bist dran<span class="sub">Hör dir den Ausschnitt an und ordne den Song in ' +
-        (state.coop ? "eure gemeinsame Zeitleiste" : "deine Zeitleiste") + " ein.</span>"
-      : esc(state.players[state.turn].name) + ' ist dran<span class="sub">Hör mit und schau zu, wo der Song landet.</span>';
+    banner.textContent = state.onePhone || state.turn !== myIndex
+      ? state.players[state.turn].name + " ist dran"
+      : "Du bist dran";
   } else if (state.phase === "reveal"){
     banner.textContent = "Auflösung";
   } else {
@@ -1050,26 +1052,17 @@ function renderGame(){
         (isHost ? '<div class="stack"><button type="button" class="btn btn-primary" data-action="retry">Erneut versuchen</button>' +
           '<button type="button" class="btn btn-ghost" data-action="lobby">Zurück zur Lobby</button></div>'
         : '<div class="wait">Markus kümmert sich darum…</div>');
-    } else {
-      ah = '<div class="wait">Song wird geladen…</div>';
     }
   } else if (state.phase === "guess"){
     if (state.turn === viewIndex()){
-      ah = '<p class="pick-hint">' + (selectedSlot === null
-          ? "Tippe unten in " + (state.coop ? "eurer gemeinsamen Zeitleiste" : "deiner Zeitleiste") + " auf die Lücke, in die der Song gehört."
-          : "Ausgewählt: " + esc(slotLabel(state.coop ? state.sharedTimeline : state.players[viewIndex()].timeline, selectedSlot)) + ".") + "</p>" +
-        '<button type="button" class="btn btn-primary" data-action="place"' +
+      ah = '<button type="button" class="btn btn-primary" data-action="place"' +
         (selectedSlot === null || sentLock ? " disabled" : "") + ">Song hier einordnen</button>";
-    } else {
-      ah = '<div class="wait">' + esc(state.players[state.turn].name) + " ordnet den Song ein…</div>";
     }
     ah += '<button type="button" class="btn btn-ghost" data-action="blacklist">Song nicht mehr spielen</button>';
   } else if (state.phase === "reveal"){
     if (state.turn === viewIndex() || isHost){
       ah = '<button type="button" class="btn btn-primary" data-action="next"' + (sentLock ? " disabled" : "") + ">" +
         (state.winner !== null ? "Zum Ergebnis" : "Weiter") + "</button>";
-    } else {
-      ah = '<div class="wait">Gleich geht es weiter…</div>';
     }
   } else if (finished){
     var rematchDisabled = sentLock || (!state.solo && !state.onePhone && isHost && !state.players[1].connected);
@@ -1079,7 +1072,7 @@ function renderGame(){
       (rematchDisabled && !sentLock ? '<div class="wait">Für die Revanche muss Anaïs wieder verbunden sein.</div>' : "");
   }
   aa.innerHTML = ah;
-  aa.hidden = state.phase === "handover";
+  aa.hidden = state.phase === "handover" || ah === "";
 
   /* Zeitleisten: aktive Person zuerst */
   var tlOrder = state.phase === "handover" ? []
@@ -1091,6 +1084,7 @@ function renderGame(){
 }
 function render(){
   updateSongCount();
+  updateHeaderVisibility();
   var key = state.phase + "|" + state.turn + "|" + state.round + "|" +
     (state.secret ? state.secret.previewUrl : "") + "|" + state.winner;
   if (key !== lastRenderKey){ selectedSlot = null; sentLock = false; lastRenderKey = key; }
@@ -1207,7 +1201,12 @@ audio.addEventListener("ended", function(){ reflectPlayState(); updateProgress()
 /* ---------- Eingaben ---------- */
 $("modeVersusBtn").addEventListener("click", function(){ lobbyCoop = false; state.coop = false; sync(); });
 $("modeCoopBtn").addEventListener("click", function(){ lobbyCoop = true; state.coop = true; sync(); });
-$("modeLocalBtn").addEventListener("click", function(){ lobbyMode = "local"; render(); });
+$("modeLocalBtn").addEventListener("click", function(){
+  lobbyMode = "local";
+  /* Verbindungs-Banner sind an einem Handy irrelevant. */
+  if (/Verbindungs-Bibliothek|Raum konnte nicht erstellt/.test($("banner").textContent)) hideBanner();
+  render();
+});
 $("modeRemoteBtn").addEventListener("click", function(){ lobbyMode = "remote"; render(); });
 $("startBtn").addEventListener("click", function(){
   startGame(false, 0, lobbyMode === "local", lobbyCoop);
@@ -1405,7 +1404,7 @@ function createHostPeer(){
       guestConn = null;
       state.players[1].connected = false;
       setStatus("Raum bereit", "");
-      if (state.phase !== "lobby"){
+      if (state.phase !== "lobby" && !state.onePhone && !state.solo){
         showBanner("Die Verbindung zu Anaïs ist weg. Der Spielstand bleibt erhalten – " +
           "über denselben Einladungslink geht es an derselben Stelle weiter.");
       }
@@ -1458,7 +1457,7 @@ function hostError(gen, p, err){
     return;
   }
   setStatus("Verbindungsproblem", "bad");
-  if (!state.players[1].connected){
+  if (!state.players[1].connected && !localContext()){
     showBanner("Der Raum konnte nicht erstellt werden. Internetverbindung prüfen und noch einmal versuchen.",
       "Erneut versuchen", function(){
         hideBanner();
