@@ -1,8 +1,8 @@
 {
   "name": "fucking-hitstar-tests",
   "private": true,
-  "version": "1.8.3",
-  "description": "End-to-End-Tests für Fucking Hitstär (Headless-Chromium, PeerJS-Stub)",
+  "version": "1.9.0",
+  "description": "End-to-End-Tests f\u00fcr Fucking Hitst\u00e4r (Headless-Chromium, PeerJS-Stub)",
   "scripts": {
     "test": "node run-tests.js"
   },

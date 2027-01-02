@@ -52,6 +52,9 @@ function startServer(){
   }));
 }
 
+/* Öffentlicher Highscore-Speicher (keyvalue.immanuel.co) wird gestubbt:
+   kv.value = gespeicherter Wert "score|datum", kv.fail = Dienst weg. */
+const kv = { value: '', fail: false, writes: [] };
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==','base64');
 const stub = `
 window.__out=[];
@@ -74,7 +77,17 @@ async function newPage(browser,width,height){
   await page.setRequestInterception(true);
   page.on('request',req=>{
     const u=req.url();
-    if(u.includes('peerjs')) req.respond({status:200,contentType:'application/javascript',body:stub});
+    if(u.includes('keyvalue.immanuel.co')){
+      if(kv.fail) req.abort();
+      else if(u.includes('/GetValue/')) req.respond({status:200,contentType:'application/json',
+        headers:{'Access-Control-Allow-Origin':'*'},body:JSON.stringify(kv.value)});
+      else if(u.includes('/UpdateValue/')){
+        kv.value=decodeURIComponent(u.split('/').pop()); kv.writes.push(kv.value);
+        req.respond({status:200,contentType:'application/json',
+          headers:{'Access-Control-Allow-Origin':'*'},body:'true'});
+      } else req.abort();
+    }
+    else if(u.includes('peerjs')) req.respond({status:200,contentType:'application/javascript',body:stub});
     else if(u.startsWith(BASE)) req.continue();
     else if(/\.(mp3|m4a|aac)/.test(u)||u.includes('audio-ssl')) req.respond({status:200,contentType:'audio/wav',body:wav});
     else if(/\.(jpg|png|webp)/.test(u)) req.respond({status:200,contentType:'image/png',body:png});
@@ -160,6 +173,62 @@ async function rematch(host,guest,label){
   // back to lobby via evaluating execute? use lobby button only on finish; reload instead
 }
 
+async function wrongSlot(host){
+  return host.evaluate(()=>{
+    const tl=state.sharedTimeline, y=secretFull.year;
+    for(let i=0;i<=tl.length;i++){
+      const ok=(i===0||tl[i-1].year<=y)&&(i===tl.length||y<=tl[i].year);
+      if(!ok) return i;
+    }
+    return -1;
+  });
+}
+/* Koop-Endlos: pattern aus 'c' (richtig) und 'w' (falsch) durchspielen,
+   lokal (guest=null, mit Übergabe) oder verteilt. */
+async function playEndless(host,guest,pattern,label){
+  for(const step of pattern){
+    if(guest) await bridge(host,guest);
+    let phase=await host.evaluate(()=>state.phase);
+    if(phase==='handover'){
+      await host.click("[data-action='handover']");
+      await waitPhase(host,['guess']);
+    } else if(phase==='loading'){
+      await waitPhase(host,['guess','handover']);
+      if(await host.evaluate(()=>state.phase)==='handover'){
+        await host.click("[data-action='handover']");
+        await waitPhase(host,['guess']);
+      }
+    }
+    if(guest) await bridge(host,guest);
+    const turn=await host.evaluate(()=>state.turn);
+    const actor=(guest&&turn===1)?guest:host;
+    await actor.waitForSelector('button[data-slot]',{timeout:8000});
+    let slot=step==='c'?await correctSlot(host):await wrongSlot(host);
+    for(let tries=0;slot<0&&tries<5;tries++){
+      /* Geheimer Song hat dasselbe Jahr wie die einzige Karte: jeder
+         Slot wäre richtig. Song vormerken und Ersatz ziehen. */
+      await actor.click("[data-action='blacklist']");
+      await sleep(700);
+      if(guest) await bridge(host,guest);
+      await waitPhase(host,['guess']);
+      if(guest) await bridge(host,guest);
+      slot=await wrongSlot(host);
+    }
+    ok(slot>=0,label+' slot found for '+step);
+    await actor.evaluate(slot=>{document.querySelector(`button[data-slot="${slot}"]`).scrollIntoView({block:'center',behavior:'instant'});},slot);
+    await sleep(100);
+    await actor.click(`button[data-slot="${slot}"]`);
+    await sleep(80);
+    await actor.click("[data-action='place']");
+    if(guest){await sleep(150);await bridge(host,guest);}
+    await waitPhase(host,['reveal']);
+    if(guest) await bridge(host,guest);
+    await host.click("[data-action='next']");
+    await sleep(200);
+    if(guest) await bridge(host,guest);
+  }
+}
+
 (async()=>{
   const browser=await puppeteer.launch({executablePath:findChrome(),
     args:['--no-sandbox','--autoplay-policy=no-user-gesture-required']});
@@ -236,7 +305,7 @@ async function rematch(host,guest,label){
   await host.evaluate(()=>{const c=new window.__Conn();window.__hostConn=c;window.__peer.handlers.connection(c);c.handlers.open();});
   await bridge(host,guest); await sleep(300); await bridge(host,guest);
   ok(await host.evaluate(()=>state.players[1].connected),'guest connected on host');
-  ok(await guest.evaluate(()=>document.getElementById('modeRow').hidden&&document.getElementById('gameModeRow').hidden),'guest no mode buttons');
+  ok(await guest.evaluate(()=>document.getElementById('modeRow').hidden&&document.getElementById('gameModeRow').hidden&&document.getElementById('coopVariantRow').hidden),'guest no mode buttons');
   if(shot('x')) await host.screenshot({path:shot('d-lobby.png')});
   await host.click('#startBtn'); await sleep(400); await bridge(host,guest);
   await waitPhase(host,['guess']);
@@ -266,6 +335,85 @@ async function rematch(host,guest,label){
   ok(finRC.winner==='coop','remote coop winner coop');
   await rematch(host,guest2,'remote coop');
   await host.close(); await guest2.close();
+
+  // --- Koop-Endlos lokal: 3 Fehler hintereinander, Serie-Reset, Highscore ---
+  kv.value='5|2026-12-01'; kv.fail=false; kv.writes=[];
+  host=await newPage(browser,390,844);
+  await host.goto(BASE,{waitUntil:'networkidle2'});
+  await host.waitForFunction(()=>document.getElementById('songCountText').textContent.includes('984'));
+  await host.click('#modeCoopBtn'); await sleep(150);
+  ok(await host.evaluate(()=>!document.getElementById('coopVariantRow').hidden),'coop variant row visible');
+  await host.click('#variantEndlessBtn');
+  await host.waitForFunction(()=>document.getElementById('highscoreLine').textContent.includes('5'),{timeout:8000}).catch(()=>{});
+  ok(await host.evaluate(()=>!document.getElementById('highscoreLine').hidden&&
+    document.getElementById('highscoreLine').textContent.includes('Highscore: 5')),'lobby highscore from public store');
+  await host.click('#modeLocalBtn'); await sleep(150);
+  await host.click('#startBtn');
+  // 2 falsch, richtig (Serie-Reset), dann 5 richtig -> 7 Karten, 3 falsch -> Schluss
+  await playEndless(host,null,'wwc'+'ccccc'+'www','local endless');
+  await waitPhase(host,['finished']);
+  const endLocal=await host.evaluate(()=>({winner:state.winner,score:state.finalScore,
+    len:state.sharedTimeline.length,streak:state.errorStreak,newHs:state.newHighscore,
+    hs:state.highscore,local:JSON.parse(localStorage.getItem('fucking-hitstar-coop-highscore')||'null'),
+    finish:document.getElementById('finishBox').textContent}));
+  ok(endLocal.winner==='endless'&&endLocal.streak===3,'local endless ends after 3 wrong in a row');
+  ok(endLocal.score===7&&endLocal.len===7,'local endless score is timeline length '+JSON.stringify(endLocal));
+  ok(endLocal.newHs&&endLocal.hs.score===7,'local endless new highscore 7');
+  ok(endLocal.local&&endLocal.local.score===7,'highscore saved locally');
+  ok(kv.value.startsWith('7|'),'highscore pushed to public store: '+kv.value);
+  ok(endLocal.finish.includes('Neuer Highscore'),'finish celebrates new highscore');
+  if(shot('x')) await host.screenshot({path:shot('m-endless-finish.png')});
+  // Reload: Highscore bleibt (lokal + öffentlich), Anzeige in der Lobby
+  await host.reload({waitUntil:'networkidle2'});
+  await host.waitForFunction(()=>document.getElementById('songCountText').textContent.includes('984'));
+  await host.click('#modeCoopBtn'); await host.click('#variantEndlessBtn'); await sleep(300);
+  ok(await host.evaluate(()=>document.getElementById('highscoreLine').textContent.includes('Highscore: 7')),
+    'highscore survives reload');
+  // Dienst-Ausfall: öffentlich blockiert, lokaler Stand trägt, Spiel läuft
+  kv.fail=true;
+  await host.reload({waitUntil:'networkidle2'});
+  await host.waitForFunction(()=>document.getElementById('songCountText').textContent.includes('984'));
+  await host.click('#modeCoopBtn'); await host.click('#variantEndlessBtn'); await sleep(300);
+  ok(await host.evaluate(()=>document.getElementById('highscoreLine').textContent.includes('Highscore: 7')),
+    'highscore from local store when service down');
+  await host.click('#modeLocalBtn'); await sleep(150);
+  await host.click('#startBtn');
+  await playEndless(host,null,'www','endless service down');
+  await waitPhase(host,['finished']);
+  ok(await host.evaluate(()=>state.winner==='endless'&&state.finalScore===1&&!state.newHighscore),
+    'endless finishes with service down, no new highscore');
+  kv.fail=false;
+  await host.close();
+
+  // --- Koop-Endlos verteilt: Gast sieht Herzen + Highscore, spielt mit ---
+  kv.value='9|2026-12-01'; kv.writes=[];
+  host=await newPage(browser,390,844);
+  await host.goto(BASE,{waitUntil:'networkidle2'});
+  await host.waitForFunction(()=>document.getElementById('songCountText').textContent.includes('984'));
+  const code3=await host.evaluate(()=>roomCode);
+  const guest3=await newPage(browser,390,844);
+  await guest3.goto(BASE+'?room='+code3,{waitUntil:'networkidle2'});
+  await sleep(500);
+  await host.evaluate(()=>{const c=new window.__Conn();window.__hostConn=c;window.__peer.handlers.connection(c);c.handlers.open();});
+  await bridge(host,guest3); await sleep(300); await bridge(host,guest3);
+  await host.click('#modeCoopBtn'); await host.click('#variantEndlessBtn'); await sleep(300);
+  await bridge(host,guest3); await sleep(200); await bridge(host,guest3);
+  ok(await guest3.evaluate(()=>state.coop&&state.endless&&
+    document.getElementById('highscoreLine').textContent.includes('Highscore: 9')),
+    'guest lobby sees coop endless + highscore');
+  await host.click('#startBtn'); await sleep(400); await bridge(host,guest3);
+  await waitPhase(host,['guess']); await bridge(host,guest3); await sleep(200); await bridge(host,guest3);
+  ok(await guest3.evaluate(()=>!!document.querySelector('.hearts')),'guest sees hearts');
+  await playEndless(host,guest3,'cwww','remote endless');
+  await waitPhase(host,['finished']); await bridge(host,guest3); await sleep(200); await bridge(host,guest3);
+  const endRemote=await host.evaluate(()=>({winner:state.winner,score:state.finalScore,newHs:state.newHighscore}));
+  ok(endRemote.winner==='endless'&&endRemote.score===2&&!endRemote.newHs,
+    'remote endless finished, score 2 below highscore 9 '+JSON.stringify(endRemote));
+  ok(await guest3.evaluate(()=>state.phase==='finished'&&
+    document.getElementById('finishBox').textContent.includes('Highscore: 9')),
+    'guest finish shows highscore');
+  ok(kv.writes.length===0,'no public write when highscore not beaten');
+  await host.close(); await guest3.close();
 
   await browser.close(); server.close();
   console.log(`CHECKS ${checks} FAILS ${fails.length}`);

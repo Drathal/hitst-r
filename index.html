@@ -111,6 +111,12 @@
   .mode-btn:active{transform:scale(.98)}
   .mode-btn.selected{background:linear-gradient(135deg,var(--yellow),#ffb03d);color:#241a00;
     box-shadow:0 8px 22px rgba(255,210,63,.28),inset 0 1px 0 rgba(255,255,255,.5)}
+  .highscore-line{text-align:center;color:var(--muted);font-weight:700;font-size:15px;
+    margin:-6px 0 18px;font-variant-numeric:tabular-nums}
+  .highscore-line b{color:var(--yellow);font-size:18px}
+  .hearts{font-size:20px;letter-spacing:5px;margin-top:7px;line-height:1}
+  .hearts .lost{opacity:.25;filter:grayscale(1)}
+  .score .hs{color:var(--muted);font-size:13px;margin-top:7px;font-variant-numeric:tabular-nums}
 
   /* Übergabe */
   .handover{text-align:center;padding:52px 24px 40px;position:relative;overflow:hidden}
@@ -342,6 +348,11 @@
           <button type="button" class="mode-btn selected" id="modeVersusBtn" aria-pressed="true">Gegeneinander</button>
           <button type="button" class="mode-btn" id="modeCoopBtn" aria-pressed="false">Koop</button>
         </div>
+        <div class="mode-row" id="coopVariantRow" hidden>
+          <button type="button" class="mode-btn selected" id="variant10Btn" aria-pressed="true">10 Songs</button>
+          <button type="button" class="mode-btn" id="variantEndlessBtn" aria-pressed="false">Endlos</button>
+        </div>
+        <p class="highscore-line" id="highscoreLine" hidden></p>
         <div class="mode-row" id="modeRow" hidden>
           <button type="button" class="mode-btn" id="modeLocalBtn" aria-pressed="false">Zusammen an einem Handy</button>
           <button type="button" class="mode-btn selected" id="modeRemoteBtn" aria-pressed="true">Jeder am eigenen Handy</button>
@@ -501,6 +512,11 @@ var state = {
   solo: false,
   onePhone: false,           /* beide abwechselnd an einem Handy, mit Übergabe-Ansicht */
   coop: false,               /* gemeinsam eine Zeitleiste statt gegeneinander */
+  endless: false,            /* Koop-Endlos: bis drei falsche hintereinander */
+  errorStreak: 0,            /* Koop-Endlos: falsche in Folge */
+  highscore: null,           /* Koop-Endlos: {score, date} oder null */
+  newHighscore: false,
+  finalScore: null,
   sharedTimeline: [],        /* nur Koop: die gemeinsame Zeitleiste */
   handoverIntro: false,      /* erste Übergabe vor dem ersten Zug */
   turn: 0,
@@ -573,7 +589,9 @@ var lastSolo = false;
 var lastLocal = false;
 var lobbyMode = "remote";    /* Lobby-Wahl des Hosts: "local" | "remote" */
 var lobbyCoop = false;       /* Lobby-Wahl des Hosts: false = gegeneinander, true = Koop */
+var lobbyEndless = false;    /* Lobby-Wahl im Koop: false = 10 Songs, true = Endlos */
 var lastCoop = false;
+var lastEndless = false;
 var lastStartPlayer = 0;
 var selectedSlot = null;
 var sentLock = false;
@@ -852,18 +870,119 @@ function sendToHost(msg){
   return false;
 }
 
+/* ---------- Koop-Endlos-Highscore ----------
+   Persistent auf zwei Wegen: lokal im Browser (localStorage) und
+   öffentlich synchronisiert über den kostenlosen Key-Value-Speicher
+   keyvalue.immanuel.co (kein Konto, keine Zugangsdaten; der App-Key
+   steht bewusst im öffentlichen Code – jeder, der ihn kennt, könnte
+   den Wert ändern, gespeichert werden nur Zahl + Datum). Es zählt
+   immer der höhere Wert aus lokal/öffentlich; ist der Dienst weg,
+   läuft alles still lokal weiter und das Spiel blockiert nie. */
+var HIGHSCORE_LOCAL_KEY = "fucking-hitstar-coop-highscore";
+var HIGHSCORE_APP_KEY = "rk3fhsam";
+var HIGHSCORE_ITEM_KEY = "coop-endless-highscore";
+function validHighscore(hs){
+  return hs && Number.isFinite(hs.score) && hs.score > 0
+    ? { score: Math.floor(hs.score), date: typeof hs.date === "string" ? hs.date : null }
+    : null;
+}
+function localHighscore(){
+  try { return validHighscore(JSON.parse(localStorage.getItem(HIGHSCORE_LOCAL_KEY) || "null")); }
+  catch (e) { return null; }
+}
+function saveLocalHighscore(hs){
+  try { localStorage.setItem(HIGHSCORE_LOCAL_KEY, JSON.stringify(hs)); } catch (e) {}
+}
+function mergeHighscore(hs){
+  hs = validHighscore(hs);
+  if (!hs) return false;
+  if (state.highscore && state.highscore.score >= hs.score) return false;
+  state.highscore = hs;
+  saveLocalHighscore(hs);
+  if (state.phase === "finished" && state.finalScore !== null && hs.score > state.finalScore)
+    state.newHighscore = false;
+  return true;
+}
+function highscoreFetch(url, options){
+  var ctrl = ("AbortController" in window) ? new AbortController() : null;
+  var timer = ctrl ? setTimeout(function(){ ctrl.abort(); }, 4000) : null;
+  options = options || {};
+  if (ctrl) options.signal = ctrl.signal;
+  return fetch(url, options).then(function(res){
+    if (timer) clearTimeout(timer);
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    return res.text();
+  }).catch(function(err){
+    if (timer) clearTimeout(timer);
+    throw err;
+  });
+}
+function pushPublicHighscore(hs){
+  if (!hs || !("fetch" in window)) return;
+  var value = hs.score + "|" + (hs.date || "");
+  /* Body ist nötig, sonst antwortet der Dienst mit 411; text/plain
+     hält die Anfrage „simple“ (kein CORS-Preflight). */
+  highscoreFetch("https://keyvalue.immanuel.co/api/KeyVal/UpdateValue/" +
+    HIGHSCORE_APP_KEY + "/" + HIGHSCORE_ITEM_KEY + "/" + encodeURIComponent(value),
+    { method: "POST", headers: { "Content-Type": "text/plain" }, body: "1" })
+    .catch(function(){});
+}
+function fetchPublicHighscore(){
+  if (!("fetch" in window)) return;
+  highscoreFetch("https://keyvalue.immanuel.co/api/KeyVal/GetValue/" +
+    HIGHSCORE_APP_KEY + "/" + HIGHSCORE_ITEM_KEY)
+    .then(function(text){
+      var value = text;
+      try { value = JSON.parse(text); } catch (e) {}
+      var parts = String(value || "").split("|");
+      var remote = validHighscore({ score: Number(parts[0]), date: parts[1] || null });
+      var changed = mergeHighscore(remote);
+      /* Lokaler Stand ist höher (z. B. Dienst war weg): hochschieben. */
+      if (state.highscore && (!remote || state.highscore.score > remote.score))
+        pushPublicHighscore(state.highscore);
+      if (changed){ broadcast(); render(); }
+    })
+    .catch(function(){ /* Dienst weg: lokal geht es weiter. */ });
+}
+function recordHighscore(score){
+  var today = new Date().toISOString().slice(0, 10);
+  if (!state.highscore || score > state.highscore.score){
+    state.highscore = { score: score, date: today };
+    state.newHighscore = true;
+    saveLocalHighscore(state.highscore);
+    pushPublicHighscore(state.highscore);
+  } else {
+    state.newHighscore = false;
+  }
+}
+function highscoreText(){
+  if (!state.highscore) return "🏆 Highscore: –";
+  var text = "🏆 Highscore: <b>" + state.highscore.score + "</b>";
+  if (state.highscore.date){
+    var d = new Date(state.highscore.date + "T12:00:00");
+    if (!isNaN(d)) text += " · " + d.toLocaleDateString("de-DE",
+      { day: "numeric", month: "numeric", year: "numeric" });
+  }
+  return text;
+}
+
 /* ---------- Spielablauf (läuft auf dem Host) ---------- */
-function startGame(solo, startPlayer, local, coop){
+function startGame(solo, startPlayer, local, coop, endless){
   if (!isHost || busy) return;
   if (!songsLoaded){ toast("Songliste lädt noch…"); return; }
   if (!solo && !local && !state.players[1].connected){ toast("Anaïs ist noch nicht da."); return; }
   busy = true;
   lastSolo = solo; lastStartPlayer = startPlayer; lastLocal = !!local; lastCoop = !!coop && !solo;
+  lastEndless = !!endless && lastCoop;
   pendingRetry = "start";
   var gen = ++gameGen;
   state.solo = solo;
   state.onePhone = !!local;
   state.coop = !!coop && !solo;
+  state.endless = !!endless && state.coop;
+  state.errorStreak = 0;
+  state.newHighscore = false;
+  state.finalScore = null;
   state.sharedTimeline = [];
   state.handoverIntro = false;
   state.phase = "loading";
@@ -953,10 +1072,17 @@ function executePlace(player, slot){
   var afterOk = slot === timeline.length || year <= timeline[slot].year;
   var correct = beforeOk && afterOk;
   if (correct) timeline.splice(slot, 0, secretFull);
+  if (state.endless) state.errorStreak = correct ? 0 : state.errorStreak + 1;
   state.lastResult = { player: player, correct: correct, slot: slot, card: secretFull };
   state.secret = secretFull; /* ab jetzt darf die Auflösung an beide gehen */
   state.phase = "reveal";
-  if (correct && timeline.length >= state.target) state.winner = state.coop ? "coop" : player;
+  if (state.endless && state.errorStreak >= 3){
+    state.winner = "endless";
+    state.finalScore = timeline.length;
+    recordHighscore(state.finalScore);
+  } else if (correct && !state.endless && timeline.length >= state.target){
+    state.winner = state.coop ? "coop" : player;
+  }
   sync();
 }
 function executeNext(player){
@@ -994,7 +1120,7 @@ function executeHandover(){
 function executeRematch(){
   if (!isHost || state.phase !== "finished") return;
   var nextStarter = state.solo ? 0 : 1 - lastStartPlayer;
-  startGame(state.solo, nextStarter, state.onePhone, state.coop);
+  startGame(state.solo, nextStarter, state.onePhone, state.coop, state.endless);
 }
 function executeToLobby(){
   if (!isHost) return;
@@ -1006,6 +1132,10 @@ function executeToLobby(){
   state.solo = false;
   state.onePhone = false;
   state.coop = lobbyCoop;
+  state.endless = lobbyCoop && lobbyEndless;
+  state.errorStreak = 0;
+  state.newHighscore = false;
+  state.finalScore = null;
   state.sharedTimeline = [];
   state.secret = null;
   state.lastResult = null;
@@ -1017,7 +1147,7 @@ function executeToLobby(){
 }
 function executeRetry(){
   if (!isHost || busy || !pendingRetry) return;
-  if (pendingRetry === "start"){ startGame(lastSolo, lastStartPlayer, lastLocal, lastCoop); return; }
+  if (pendingRetry === "start"){ startGame(lastSolo, lastStartPlayer, lastLocal, lastCoop, lastEndless); return; }
   busy = true;
   drawSecret(gameGen);
 }
@@ -1082,10 +1212,13 @@ function renderLobby(){
   }
   $("seats").innerHTML = seats;
   var coopSel = isHost ? lobbyCoop : state.coop;
+  var endlessSel = isHost ? (lobbyCoop && lobbyEndless) : (state.coop && state.endless);
   $("rulesList").innerHTML = coopSel
     ? '<li>Ein geheimer Song läuft als <strong>30-Sekunden-Ausschnitt</strong> – beide können ihn anhören.</li>' +
       '<li>Abwechselnd ordnet ihr den Song in eure <strong>gemeinsame Zeitleiste</strong> ein: früher oder später als die Karten, die schon liegen?</li>' +
-      '<li>Liegt das Erscheinungsjahr richtig, bleibt die Karte. Gemeinsam <strong>10 Karten</strong> schaffen – dann habt ihr zusammen gewonnen.</li>'
+      (endlessSel
+        ? '<li>Liegt das Erscheinungsjahr richtig, bleibt die Karte. <strong>Drei falsche hintereinander</strong> – dann ist Schluss. Wie lang wird eure Zeitleiste?</li>'
+        : '<li>Liegt das Erscheinungsjahr richtig, bleibt die Karte. Gemeinsam <strong>10 Karten</strong> schaffen – dann habt ihr zusammen gewonnen.</li>')
     : '<li>Ein geheimer Song läuft als <strong>30-Sekunden-Ausschnitt</strong> – beide können ihn anhören.</li>' +
       '<li>Wer dran ist, ordnet den Song in die <strong>eigene Zeitleiste</strong> ein: früher oder später als die Karten, die schon liegen?</li>' +
       '<li>Liegt das Erscheinungsjahr richtig, bleibt die Karte. Wer zuerst <strong>10 Karten</strong> hat, gewinnt.</li>';
@@ -1095,6 +1228,11 @@ function renderLobby(){
     $("modeVersusBtn").setAttribute("aria-pressed", !lobbyCoop);
     $("modeCoopBtn").classList.toggle("selected", lobbyCoop);
     $("modeCoopBtn").setAttribute("aria-pressed", lobbyCoop);
+    $("coopVariantRow").hidden = !lobbyCoop;
+    $("variant10Btn").classList.toggle("selected", !lobbyEndless);
+    $("variant10Btn").setAttribute("aria-pressed", !lobbyEndless);
+    $("variantEndlessBtn").classList.toggle("selected", lobbyEndless);
+    $("variantEndlessBtn").setAttribute("aria-pressed", lobbyEndless);
     $("modeLocalBtn").classList.toggle("selected", local);
     $("modeLocalBtn").setAttribute("aria-pressed", local);
     $("modeRemoteBtn").classList.toggle("selected", !local);
@@ -1106,7 +1244,10 @@ function renderLobby(){
     $("startBtn").textContent = "Spiel starten";
     $("soloBtn").disabled = !songsLoaded;
     $("blacklistBtn").hidden = blacklist().length === 0;
-  } else {
+  }
+  $("highscoreLine").hidden = !endlessSel;
+  if (endlessSel) $("highscoreLine").innerHTML = highscoreText();
+  if (!isHost) {
     $("guestHint").textContent = guestConnected
       ? "Verbunden! Warte, bis Markus das Spiel startet."
       : "Verbinde mit Raum " + roomCode + "…";
@@ -1132,9 +1273,21 @@ function renderGame(){
   var order = state.solo ? [0] : [0, 1];
   if (state.coop){
     sb.className = "scoreboard solo";
-    sb.innerHTML = '<div class="score active"><div class="nm">Markus &amp; Anaïs</div>' +
-      '<div class="ct"><b>' + state.sharedTimeline.length + "</b> / " + state.target + " Karten</div>" +
-      pipsHtml(state.sharedTimeline.length) + "</div>";
+    if (state.endless){
+      var hearts = "";
+      for (var hi = 0; hi < 3; hi++)
+        hearts += '<span' + (hi < 3 - state.errorStreak ? "" : ' class="lost"') + ">♥</span>";
+      sb.innerHTML = '<div class="score active"><div class="nm">Markus &amp; Anaïs</div>' +
+        '<div class="ct"><b>' + state.sharedTimeline.length + "</b> Karten</div>" +
+        '<div class="hearts" role="img" aria-label="' + (3 - state.errorStreak) +
+          ' von 3 Herzen übrig">' + hearts + "</div>" +
+        (state.highscore ? '<div class="hs">🏆 ' + state.highscore.score + "</div>" : "") +
+        "</div>";
+    } else {
+      sb.innerHTML = '<div class="score active"><div class="nm">Markus &amp; Anaïs</div>' +
+        '<div class="ct"><b>' + state.sharedTimeline.length + "</b> / " + state.target + " Karten</div>" +
+        pipsHtml(state.sharedTimeline.length) + "</div>";
+    }
   } else sb.innerHTML = order.map(function(i){
     var p = state.players[i];
     var active = (state.phase === "guess" || state.phase === "reveal") && state.turn === i;
@@ -1173,7 +1326,15 @@ function renderGame(){
   $("playerCard").hidden = finished || handover;
   $("finishBox").hidden = !finished;
   if (finished){
-    if (state.coop){
+    if (state.coop && state.endless){
+      $("finishBox").innerHTML =
+        (state.newHighscore ? confettiHtml() : "") +
+        '<div class="trophy" aria-hidden="true">' + (state.newHighscore ? "🏆" : "🎵") + "</div>" +
+        "<h2>" + (state.newHighscore ? "Neuer Highscore!" :
+          state.sharedTimeline.length + " Karten!") + "</h2>" +
+        "<p>" + state.sharedTimeline.length + " Karten in eurer gemeinsamen Zeitleiste.</p>" +
+        "<p>" + highscoreText() + "</p>";
+    } else if (state.coop){
       $("finishBox").innerHTML = confettiHtml() + '<div class="trophy" aria-hidden="true">🏆</div><h2>Zusammen geschafft!</h2>' +
         "<p>" + state.sharedTimeline.length + " Karten in eurer gemeinsamen Zeitleiste.</p>";
     } else {
@@ -1206,7 +1367,8 @@ function renderGame(){
         : !state.onePhone && r.player === myIndex ? "Die Karte bleibt in deiner Zeitleiste."
         : "Die Karte bleibt in der Zeitleiste von " + esc(state.players[r.player].name) + ".")
       : correctSpotText(state.coop ? state.sharedTimeline : state.players[r.player].timeline, c.year) + " Die Karte ist weg.";
-    if (state.winner !== null) note += " Damit ist das Ziel erreicht!";
+    if (state.winner === "endless") note += " Drei daneben – Schluss!";
+    else if (state.winner !== null) note += " Damit ist das Ziel erreicht!";
     rb.innerHTML =
       '<div class="verdict ' + (r.correct ? "good" : "bad") + '">' +
         (r.correct ? "✓ Richtig eingeordnet!" : "✗ Daneben!") + "</div>" +
@@ -1379,8 +1541,19 @@ audio.addEventListener("pause", reflectPlayState);
 audio.addEventListener("ended", function(){ reflectPlayState(); updateProgress(); });
 
 /* ---------- Eingaben ---------- */
-$("modeVersusBtn").addEventListener("click", function(){ lobbyCoop = false; state.coop = false; sync(); });
-$("modeCoopBtn").addEventListener("click", function(){ lobbyCoop = true; state.coop = true; sync(); });
+$("modeVersusBtn").addEventListener("click", function(){
+  lobbyCoop = false; state.coop = false; state.endless = false; sync();
+});
+$("modeCoopBtn").addEventListener("click", function(){
+  lobbyCoop = true; state.coop = true; state.endless = lobbyEndless;
+  fetchPublicHighscore(); sync();
+});
+$("variant10Btn").addEventListener("click", function(){
+  lobbyEndless = false; state.endless = false; sync();
+});
+$("variantEndlessBtn").addEventListener("click", function(){
+  lobbyEndless = true; state.endless = true; fetchPublicHighscore(); sync();
+});
 $("modeLocalBtn").addEventListener("click", function(){
   lobbyMode = "local";
   /* Verbindungs-Banner sind an einem Handy irrelevant. */
@@ -1389,7 +1562,7 @@ $("modeLocalBtn").addEventListener("click", function(){
 });
 $("modeRemoteBtn").addEventListener("click", function(){ lobbyMode = "remote"; render(); });
 $("startBtn").addEventListener("click", function(){
-  startGame(false, 0, lobbyMode === "local", lobbyCoop);
+  startGame(false, 0, lobbyMode === "local", lobbyCoop, lobbyEndless);
 });
 $("soloBtn").addEventListener("click", function(){ startGame(true, 0); });
 $("skipSongBtn").addEventListener("click", function(){
@@ -1433,6 +1606,10 @@ $("newRoomBtn").addEventListener("click", function(){
   state.solo = false;
   state.onePhone = false;
   state.coop = lobbyCoop;
+  state.endless = lobbyCoop && lobbyEndless;
+  state.errorStreak = 0;
+  state.newHighscore = false;
+  state.finalScore = null;
   state.sharedTimeline = [];
   state.turn = 0;
   state.round = 1;
@@ -1680,6 +1857,7 @@ function connectToHost(){
     if (!msg) return;
     if (msg.type === "state" && msg.state){
       state = msg.state;
+      if (state.highscore) saveLocalHighscore(state.highscore);
       render();
     } else if (msg.type === "full"){
       fullReceived = true;
@@ -1764,9 +1942,11 @@ function createGuestPeer(){
   $("joinDetails").hidden = !isHost;
   $("hostActions").hidden = !isHost;
   $("guestBlock").hidden = isHost;
+  state.highscore = localHighscore();
   refreshRoomUi();
   render();
   loadSongs(0);
+  fetchPublicHighscore();
   if (typeof Peer === "undefined"){
     setStatus("Verbindung nicht geladen", "bad");
     showBanner(isHost

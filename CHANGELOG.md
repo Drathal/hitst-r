@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.9.0 – 2027-01-02
+
+- Koop-Endlosmodus: Im Koop gibt es jetzt die Auswahl „10 Songs“
+  (wie bisher) oder „Endlos“. Endlos wird gespielt, bis drei
+  Lieder hintereinander falsch einsortiert werden; ein richtiges
+  Lied setzt die Fehler-Serie zurück, drei Herzen im Spielstand
+  zeigen den Stand. Die Länge der gemeinsamen Zeitleiste ist der
+  Score.
+- Persistenter Highscore: lokal im Browser (`localStorage`) und
+  öffentlich synchronisiert über den kostenlosen Key-Value-
+  Speicher keyvalue.immanuel.co (kein Konto; App-Key steht
+  bewusst im öffentlichen Code, gespeichert werden nur Zahl +
+  Datum). Es zählt immer der höhere Wert; bei Dienst-Ausfall
+  läuft alles still lokal weiter. Anzeige in der Lobby bei
+  Koop-Endlos, im Spielstand und am Spielende („Neuer
+  Highscore!“ mit Konfetti). Funktioniert lokal an einem Handy
+  und verteilt (Host speichert/synchronisiert, Gast sieht den
+  Stand über den Spielstand). Gegeneinander und Koop-10
+  unverändert. Tests erweitert (Endlos lokal/verteilt,
+  Serie-Reset, Highscore-Sync, Ausfall-Fallback), 60 Checks grün.
+
 ## 1.8.3 – 2027-01-02
 
 - Der runde ⊘-Knopf „Song nicht mehr spielen“ sitzt jetzt etwas

@@ -15,8 +15,13 @@ In der Lobby gibt es zwei unabhängige Auswahlen: **„Gegeneinander“**
 (vorausgewählt, Ablauf unten) oder **„Zusammen an einem Handy“**.
 Im Koop bauen Markus und Anaïs abwechselnd **eine gemeinsame
 Zeitleiste**: Richtige Platzierung bleibt darin, falsche Karte wird
-verworfen und die andere Person ist dran; bei gemeinsam 10 Karten
-gewinnen beide zusammen („Zusammen geschafft!“), Revanche wie sonst.
+verworfen und die andere Person ist dran. Im Koop gibt es eine
+weitere Auswahl: **„10 Songs“** (bei gemeinsam 10 Karten gewinnen
+beide zusammen, „Zusammen geschafft!“) oder **„Endlos“** (spielen,
+bis drei Lieder hintereinander falsch einsortiert werden; ein
+richtiges Lied setzt die Fehler-Serie zurück, drei Herzen zeigen
+den Stand; die Länge der gemeinsamen Zeitleiste ist der Score).
+Revanche wie sonst.
 An einem Handy spielen beide abwechselnd auf demselben Gerät, ohne
 Verbindung und ohne Einladungslink: Vor jedem Zug zeigt eine
 Übergabe-Ansicht groß, wer dran ist („Handy weitergeben“); erst nach
@@ -51,7 +56,7 @@ in `index.html`) und wird beim Start per `fetch` geladen; GitHub Pages
 liefert sie gleich mit aus. Format:
 `{"songs":[{"title","artist","year","previewUrl","artwork"}]}`.
 
-Stand 1.8.3: 984 Songs. Oben in der Kopfzeile steht klein, wie viele
+Stand 1.9.0: 984 Songs. Oben in der Kopfzeile steht klein, wie viele
 Songs in der Auswahl sind (Liste minus vorgemerkte Blacklist-Songs). Die ursprünglichen 339 kuratierten Songs sind
 übernommen, dazu 240 neue: je Band/Künstler aus Markus’ Spotify-
 Playlists (v. a. Liked Songs) wenn möglich die 2 bekanntesten Titel
@@ -66,6 +71,32 @@ das Spiel braucht zur Laufzeit **keine** iTunes-Suche mehr. Nur die
 Fallback-Suche (fetch mit Retries, JSONP als letzter Ausweg) versucht.
 Lädt eine Preview-URL im Browser einmal nicht, zieht der Host
 automatisch einen Ersatz-Song (max. 3 pro Runde).
+
+## Koop-Endlos-Highscore
+
+Der Endlos-Highscore (längste gemeinsame Zeitleiste, mit Datum) wird
+persistent auf zwei Wegen gespeichert, es zählt immer der höhere
+Wert aus beiden:
+
+- **Lokal** im Browser (`localStorage`, Schlüssel
+  `fucking-hitstar-coop-highscore`, JSON `{score, date}`).
+- **Öffentlich synchronisiert** über den kostenlosen Key-Value-
+  Speicher [keyvalue.immanuel.co](https://keyvalue.immanuel.co/)
+  (kein Konto, keine Zugangsdaten). App-Key `rk3fhsam` und Item-Key
+  `coop-endless-highscore` stehen bewusst im Code (`index.html`,
+  Konstanten `HIGHSCORE_APP_KEY`/`HIGHSCORE_ITEM_KEY`); gespeichert
+  wird nur `score|datum`, keine persönlichen Daten. Jeder, der den
+  App-Key kennt, könnte den Wert ändern – für einen Highscore ok.
+
+Beim Laden und beim Auswählen von Koop/Endlos liest das Spiel den
+öffentlichen Wert und übernimmt den höheren Stand (lokal höher wird
+hochgeschoben); am Spielende speichert der Host einen neuen
+Highscore lokal und öffentlich, Anaïs sieht ihn über den
+Spielstand und speichert ihn lokal mit. Ist der Dienst nicht
+erreichbar (Timeout 4 s), läuft alles still lokal weiter – das
+Spiel blockiert nie. Anzeige: dezent in der Lobby bei
+Koop-Endlos, im Spielstand und am Spielende („Neuer Highscore!“
+mit Konfetti).
 
 ## Songs vormerken („Song nicht mehr spielen“)
 
@@ -98,12 +129,16 @@ node resolve-previews.js --force  # alle neu auflösen
 
 End-to-End-Tests liegen in `tests/` und spielen alle vier
 Modus-Kombinationen (gegeneinander/Koop × ein Handy/eigene Handys)
-plus Gast-Ansicht, Lobby-Anzeigen, Blacklist und Sieg/Revanche
+plus Koop-Endlos (drei Fehler hintereinander, Serie-Reset,
+Highscore lokal/öffentlich, Dienst-Ausfall-Fallback), Gast-Ansicht,
+Lobby-Anzeigen, Blacklist und Sieg/Revanche. Der öffentliche
+Highscore-Speicher wird im Test gestubbt, es wird nichts ins Netz
+geladen.
 komplett durch – in Headless-Chromium mit PeerJS-Stub (die
 Host-/Gast-Nachrichten werden im Test zwischen zwei Browser-Kontexten
 weitergereicht) und gestubbtem Audio (stille WAV-Datei statt echter
 Previews). Der Test startet seinen eigenen lokalen Server für das
-Projektverzeichnis; es wird nichts ins Netz geladen.
+Projektverzeichnis.
 
 ```bash
 cd tests
@@ -150,7 +185,9 @@ ship.page-Weg mit 7-Tage-Ablauf und werden nicht mehr gebraucht.)
   Erklärtexte an die beiden
 - Songpreviews ohne Login, festes Ziel 10 Karten ohne Auswahlknopf, Revanche
 - Zwei unabhängige Auswahlen in der Lobby: gegeneinander oder Koop
-  (gemeinsame Zeitleiste, zusammen 10 Karten) und zusammen an einem
+  (gemeinsame Zeitleiste; im Koop zusätzlich „10 Songs“ oder
+  „Endlos“ bis drei falsche hintereinander, mit persistentem
+  Highscore lokal + öffentlich, siehe oben) und zusammen an einem
   Handy (mit Übergabe-Ansicht vor jedem Zug) oder jeder am eigenen
   Handy
 - Anzeigen nur, wo sie zählen: lokal/Solo keine Verbindungs- und
