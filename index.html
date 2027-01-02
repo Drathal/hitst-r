@@ -193,6 +193,11 @@
     transition:transform .16s var(--ease),border-color .2s}
   .btn-restart:not(:disabled):hover{border-color:var(--muted)}
   .btn-restart:not(:disabled):active{transform:rotate(-40deg) scale(.95)}
+  .btn-skip{width:56px;height:56px;border-radius:50%;border:1px solid var(--line);
+    background:#241d36;color:var(--red);font-size:26px;line-height:1;display:grid;place-items:center;
+    flex:0 0 auto;align-self:flex-start;transition:transform .16s var(--ease),border-color .2s,color .2s}
+  .btn-skip:not(:disabled):hover{border-color:var(--red)}
+  .btn-skip:not(:disabled):active{transform:scale(.93)}
   .progress-wrap{margin:22px 2px 0;position:relative}
   .progress{height:14px;background:rgba(16,13,22,.8);border:1px solid var(--line);border-radius:999px;
     overflow:hidden;cursor:pointer;touch-action:none}
@@ -391,7 +396,8 @@
         <div class="controls">
           <button type="button" class="btn-restart" id="restartBtn" aria-label="Ausschnitt von vorne">↺</button>
           <button type="button" class="btn-play" id="playBtn" aria-label="Abspielen">▶</button>
-          <span style="width:52px" aria-hidden="true"></span>
+          <button type="button" class="btn-skip" id="skipSongBtn" data-action="blacklist"
+            aria-label="Song nicht mehr spielen" title="Song nicht mehr spielen">⊘</button>
         </div>
         <div class="progress-wrap">
           <div class="progress" id="progressBar" role="slider" aria-label="Position im Ausschnitt" aria-valuemin="0" aria-valuemax="30" aria-valuenow="0" tabindex="0">
@@ -1182,6 +1188,11 @@ function renderGame(){
     }
   }
 
+  /* Runder Knopf oben rechts neben Play: nur in der Ratephase sichtbar,
+     Platz bleibt reserviert, damit das Layout nicht springt. */
+  $("skipSongBtn").style.visibility = state.phase === "guess" ? "visible" : "hidden";
+  $("skipSongBtn").disabled = state.phase !== "guess";
+
   $("secretLabel").textContent =
     state.phase === "loading" ? (state.error ? "Song konnte nicht geladen werden" : "Song wird geladen…") :
     state.phase === "reveal" ? "Das war der Song" : "Geheimer Song";
@@ -1223,7 +1234,6 @@ function renderGame(){
       ah = '<button type="button" class="btn btn-primary" data-action="place"' +
         (selectedSlot === null || sentLock ? " disabled" : "") + ">Song hier einordnen</button>";
     }
-    ah += '<button type="button" class="btn btn-ghost" data-action="blacklist">Song nicht mehr spielen</button>';
   } else if (state.phase === "reveal"){
     if (state.turn === viewIndex() || isHost){
       ah = '<button type="button" class="btn btn-primary" data-action="next"' + (sentLock ? " disabled" : "") + ">" +
@@ -1382,6 +1392,11 @@ $("startBtn").addEventListener("click", function(){
   startGame(false, 0, lobbyMode === "local", lobbyCoop);
 });
 $("soloBtn").addEventListener("click", function(){ startGame(true, 0); });
+$("skipSongBtn").addEventListener("click", function(){
+  if (state.phase !== "guess") return;
+  if (isHost) executeBlacklist(currentAudioUrl);
+  else sendToHost({ type: "blacklist", url: currentAudioUrl });
+});
 $("blacklistBtn").addEventListener("click", function(){
   var text = JSON.stringify(blacklist(), null, 1);
   function done(){ toast("Vorgemerkte Songs kopiert ✓"); }
@@ -1479,9 +1494,6 @@ $("actionArea").addEventListener("click", function(e){
     else if (sendToHost({ type: "toLobby" })){ sentLock = true; render(); }
   } else if (action === "retry"){
     executeRetry();
-  } else if (action === "blacklist"){
-    if (isHost) executeBlacklist(currentAudioUrl);
-    else sendToHost({ type: "blacklist", url: currentAudioUrl });
   }
 });
 

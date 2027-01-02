@@ -51,7 +51,7 @@ in `index.html`) und wird beim Start per `fetch` geladen; GitHub Pages
 liefert sie gleich mit aus. Format:
 `{"songs":[{"title","artist","year","previewUrl","artwork"}]}`.
 
-Stand 1.8.1: 984 Songs. Oben in der Kopfzeile steht klein, wie viele
+Stand 1.8.2: 984 Songs. Oben in der Kopfzeile steht klein, wie viele
 Songs in der Auswahl sind (Liste minus vorgemerkte Blacklist-Songs). Die ursprünglichen 339 kuratierten Songs sind
 übernommen, dazu 240 neue: je Band/Künstler aus Markus’ Spotify-
 Playlists (v. a. Liked Songs) wenn möglich die 2 bekanntesten Titel
@@ -69,8 +69,9 @@ automatisch einen Ersatz-Song (max. 3 pro Runde).
 
 ## Songs vormerken („Song nicht mehr spielen“)
 
-In der Ratephase gibt es den Knopf **„Song nicht mehr spielen“**
-(beide Spieler dürfen ihn drücken; Anaïs’ Druck geht an den Host).
+In der Ratephase sitzt oben rechts neben dem Play-Knopf ein runder
+⊘-Knopf **„Song nicht mehr spielen“** (beide Spieler dürfen ihn
+drücken; Anaïs’ Druck geht an den Host).
 Der aktuelle geheime Song wird sofort durch einen Ersatz-Song ersetzt
 und dauerhaft ausgeschlossen: Er steht danach in der Blacklist im
 `localStorage` des Host-Geräts (Schlüssel

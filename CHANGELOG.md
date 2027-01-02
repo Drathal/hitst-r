@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.8.2 – 2027-01-02
+
+- „Song nicht mehr spielen“ ist jetzt ein runder ⊘-Knopf oben
+  rechts neben dem Play-Knopf (56 px, gut tippbar) statt eines
+  langen Textknopfs in der Aktionsleiste. Er erscheint nur in der
+  Ratephase; Funktion unverändert (Ersatz-Song sofort, dauerhafte
+  Blacklist, beide Spieler, alle Modi).
+
 ## 1.8.1 – 2027-01-02
 
 - Darstellungsfehler behoben: Die Karten hatten einen
