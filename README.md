@@ -51,7 +51,7 @@ in `index.html`) und wird beim Start per `fetch` geladen; GitHub Pages
 liefert sie gleich mit aus. Format:
 `{"songs":[{"title","artist","year","previewUrl","artwork"}]}`.
 
-Stand 1.7.1: 984 Songs. Oben in der Kopfzeile steht klein, wie viele
+Stand 1.8.0: 984 Songs. Oben in der Kopfzeile steht klein, wie viele
 Songs in der Auswahl sind (Liste minus vorgemerkte Blacklist-Songs). Die ursprünglichen 339 kuratierten Songs sind
 übernommen, dazu 240 neue: je Band/Künstler aus Markus’ Spotify-
 Playlists (v. a. Liked Songs) wenn möglich die 2 bekanntesten Titel
@@ -93,6 +93,30 @@ node resolve-previews.js          # nur Einträge ohne Preview
 node resolve-previews.js --force  # alle neu auflösen
 ```
 
+## Tests
+
+End-to-End-Tests liegen in `tests/` und spielen alle vier
+Modus-Kombinationen (gegeneinander/Koop × ein Handy/eigene Handys)
+plus Gast-Ansicht, Lobby-Anzeigen, Blacklist und Sieg/Revanche
+komplett durch – in Headless-Chromium mit PeerJS-Stub (die
+Host-/Gast-Nachrichten werden im Test zwischen zwei Browser-Kontexten
+weitergereicht) und gestubbtem Audio (stille WAV-Datei statt echter
+Previews). Der Test startet seinen eigenen lokalen Server für das
+Projektverzeichnis; es wird nichts ins Netz geladen.
+
+```bash
+cd tests
+npm install   # einmalig: puppeteer-core (lädt keinen Browser)
+npm test
+```
+
+Voraussetzung: Node.js und ein installiertes Chromium/Chrome. Gefunden
+wird es über `CHROME_PATH`, übliche Systempfade oder den
+Playwright-Browser-Cache (`~/.cache/ms-playwright`); sonst z. B.
+`CHROME_PATH=/usr/bin/chromium npm test`. Mit `SHOTS=1 npm test`
+landen zusätzlich Screenshots (Lobby, Ratephase, Auflösung, Übergabe,
+Sieg; Handybreite und Desktop) in `tests/screenshots/`.
+
 ## Deployen (nach jeder Änderung)
 
 Änderungen committen und auf `main` pushen – GitHub Pages serviert
@@ -112,6 +136,7 @@ ship.page-Weg mit 7-Tage-Ablauf und werden nicht mehr gebraucht.)
 - `resolve-previews.js` – löst iTunes-Preview-URLs vorab auf und schreibt
   sie in `songs.json`
 - `CHANGELOG.md` – Versions-/Änderungsnotizen
+- `tests/` – End-to-End-Tests (siehe Abschnitt „Tests“)
 - `deploy.sh` / `deploy.py` / `last-deploy.json` – alter ship.page-Deploy
   (Legacy, nicht mehr nötig)
 

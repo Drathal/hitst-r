@@ -1,5 +1,30 @@
 # Changelog
 
+## 1.8.0 – 2027-01-02
+
+- UX-Überarbeitung: modernes Dark-Design mit Farbverläufen und
+  Glas-Karten, klare Hierarchie und große Touch-Ziele. Die zwei
+  Lobby-Auswahlen sind jetzt Segmented Controls, die Spielerplätze
+  Karten mit Avataren. Spielstand mit Fortschritts-Segmenten (10
+  Karten) und Puls-Punkt bei der Person am Zug. Player mit großer
+  Schallplatte (dreht sich beim Abspielen), Gradient-Fortschritt und
+  großem Play-Knopf. Zeitleiste als Fluss mit Farb-Schiene,
+  Jahres-Punkten und klaren gestrichelten Einfüge-Slots mit
+  Plus-Markierung; die Aktionsleiste klebt unten und verdeckt keine
+  Slots mehr. Auflösung mit Verdict-Pille und Einblend-Animation,
+  Übergabe-Ansicht groß und schlicht, Sieg-Ansicht mit Pokal und
+  Konfetti. Auf dem Desktop Player links (klebt beim Scrollen),
+  Zeitleiste rechts. `prefers-reduced-motion` wird respektiert,
+  Fokus bleibt sichtbar, Kontraste geprüft. Alle Regeln und
+  Funktionen unverändert (Ziel fest 10, kein Namensfeld,
+  Song-Anzahl oben, „Song nicht mehr spielen“, Blacklist-Export,
+  stabile Raum-ID + Neue Raum-ID + `?new=1`, Gast bekommt in der
+  Ratephase nur die Preview-URL, Anzeigen pro Modus wie 1.7.1).
+- Tests als eigener Ordner `tests/` im Projekt: End-to-End-Lauf in
+  Headless-Chromium (PeerJS- und Audio-Stub) über alle vier
+  Modus-Kombinationen plus Gast-Ansicht, Lobby, Blacklist und
+  Sieg/Revanche, wiederholbar per `npm test` (siehe README).
+
 ## 1.7.1 – 2027-01-02
 
 - Anzeigen pro Modus-Kombination bereinigt, sodass nur das dasteht,
