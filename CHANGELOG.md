@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.8.3 – 2027-01-02
+
+- Der runde ⊘-Knopf „Song nicht mehr spielen“ sitzt jetzt etwas
+  tiefer, optisch mittig zur Play-Zeile statt oberkantenbündig,
+  und sein Icon ist deutlich größer. Knopf bleibt rund und gut
+  tippbar; Funktion unverändert.
+
 ## 1.8.2 – 2027-01-02
 
 - „Song nicht mehr spielen“ ist jetzt ein runder ⊘-Knopf oben

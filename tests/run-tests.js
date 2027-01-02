@@ -197,8 +197,9 @@ async function rematch(host,guest,label){
     const r=b.getBoundingClientRect(),q=p.getBoundingClientRect(),s=getComputedStyle(b);
     return b.getAttribute('aria-label')==='Song nicht mehr spielen'&&r.width>=44&&r.height>=44&&
       Math.abs(r.width-r.height)<1&&parseFloat(s.borderTopLeftRadius)>=r.width/2&&
-      r.left>q.right&&Math.abs(r.top-q.top)<2&&s.visibility==='visible';}),
-    'blacklist button round, top right of play');
+      r.left>q.right&&Math.abs((r.top+r.height/2)-(q.top+q.height/2))<2&&
+      parseFloat(s.fontSize)>=34&&s.visibility==='visible';}),
+    'blacklist button round, centered right of play, large icon');
   await host.click("[data-action='blacklist']");
   await sleep(600);
   ok(await host.evaluate(()=>JSON.parse(localStorage.getItem('fucking-hitstar-blacklist')||'[]').length===1),'blacklist stored');
