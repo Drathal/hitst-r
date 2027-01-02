@@ -51,7 +51,7 @@ in `index.html`) und wird beim Start per `fetch` geladen; GitHub Pages
 liefert sie gleich mit aus. Format:
 `{"songs":[{"title","artist","year","previewUrl","artwork"}]}`.
 
-Stand 1.8.0: 984 Songs. Oben in der Kopfzeile steht klein, wie viele
+Stand 1.8.1: 984 Songs. Oben in der Kopfzeile steht klein, wie viele
 Songs in der Auswahl sind (Liste minus vorgemerkte Blacklist-Songs). Die ursprünglichen 339 kuratierten Songs sind
 übernommen, dazu 240 neue: je Band/Künstler aus Markus’ Spotify-
 Playlists (v. a. Liked Songs) wenn möglich die 2 bekanntesten Titel

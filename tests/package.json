@@ -1,8 +1,12 @@
 {
   "name": "fucking-hitstar-tests",
   "private": true,
-  "version": "1.8.0",
+  "version": "1.8.1",
   "description": "End-to-End-Tests für Fucking Hitstär (Headless-Chromium, PeerJS-Stub)",
-  "scripts": { "test": "node run-tests.js" },
-  "devDependencies": { "puppeteer-core": "^23.0.0" }
+  "scripts": {
+    "test": "node run-tests.js"
+  },
+  "devDependencies": {
+    "puppeteer-core": "^23.0.0"
+  }
 }

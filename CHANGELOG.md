@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.8.1 – 2027-01-02
+
+- Darstellungsfehler behoben: Die Karten hatten einen
+  halbtransparenten Weiß-Verlauf als Glas-Effekt, der in manchen
+  Browsern als große weiße, diagonal begrenzte Fläche gerendert
+  wurde und Überschriften/Beschriftungen unleserlich machte.
+  Alle Karten, Plätze, Spielstände und Zeitleisten-Karten haben
+  jetzt solide dunkle Verläufe mit fester Hintergrundfarbe,
+  `backdrop-filter` und `background-attachment: fixed` sind raus,
+  die Seite hat eine feste dunkle Grundfarbe. Beschriftung
+  „Einladungslink für Anaïs“ mit mehr Kontrast, deaktivierte
+  Knöpfe besser lesbar. Alle Ansichten (Lobby lokal/verteilt,
+  Ratephase, Auflösung, Übergabe, Sieg, Gast) in Handybreite
+  und Desktop geprüft.
+
 ## 1.8.0 – 2027-01-02
 
 - UX-Überarbeitung: modernes Dark-Design mit Farbverläufen und
